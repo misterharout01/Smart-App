@@ -54,7 +54,7 @@ The server may grant a different scope set from the one requested. FHIR requests
 
 The overview labels values with units and dates. It formats numeric quantities to two decimal places and observation timestamps in the America/Chicago time zone. Charts show the recorded points; they do not label a trend as healthy, risky, improving, or worsening.
 
-Missing result quantities display as “Not recorded.” Empty sections display “None recorded,” which means the sandbox returned no entries; it does not establish that a patient has no allergies or problems. A failed load is shown as an error. MedicationRequest status describes a prescription record and does not prove that the patient took the medication.
+Missing identity details and result values display as “Not available in this record.” Empty Problems, Allergies, Medication, and Immunization sections use section-specific wording such as “No allergy information available in this record.” This means the sandbox returned no entries; it does not establish that a patient has no allergies, problems, or immunizations. A failed load is shown separately as an error. MedicationRequest status describes a prescription record and does not prove that the patient took the medication.
 
 ## Requirement 5: Responsible development
 
