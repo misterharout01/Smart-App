@@ -411,7 +411,7 @@
       var bytes = typeof value === "string" ? new TextEncoder().encode(value) : value;
       var binary = "";
       bytes.forEach(function (byte) { binary += String.fromCharCode(byte); });
-      return btoa(binary).replace(/=+$/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
+      return btoa(binary).replace(/=+$/g, "").replace(/\+/g, "-").replace(/\//g, "_");
     }
 
     // This function reads coding entries in Observation.code and component.code;
