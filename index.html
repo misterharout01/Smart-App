@@ -106,11 +106,11 @@
     <section id="record" hidden aria-labelledby="identity-heading">
       <section class="card patient-card" aria-labelledby="identity-heading">
         <p class="eyebrow">Selected patient · read-only chart context</p>
-        <h2 id="identity-heading"><span id="patient-name">Not recorded</span></h2>
+        <h2 id="identity-heading"><span id="patient-name">Not available in this record</span></h2>
         <dl class="identity">
-          <div><dt>Gender</dt><dd id="patient-gender">Not recorded</dd></div>
-          <div><dt>Birth date</dt><dd id="patient-birth-date">Not recorded</dd></div>
-          <div><dt>Age</dt><dd id="patient-age">Not recorded</dd></div>
+          <div><dt>Gender</dt><dd id="patient-gender">Not available in this record</dd></div>
+          <div><dt>Birth date</dt><dd id="patient-birth-date">Not available in this record</dd></div>
+          <div><dt>Age</dt><dd id="patient-age">Not available in this record</dd></div>
         </dl>
       </section>
       <nav class="section-nav" aria-label="Overview sections">
@@ -125,12 +125,12 @@
         <p class="muted">Latest recorded values for the selected patient.</p>
         <p id="loading" class="notice" role="status" aria-live="polite">Loading recorded measurements…</p>
         <p id="empty-state" class="notice" hidden>No matching observations were returned for the selected patient.</p>
-        <p id="observation-error" class="notice error" role="alert" hidden>Could not load the selected patient’s observations. Relaunch from the patient chart and try again.</p>
+        <p id="observation-error" class="notice error" role="alert" hidden>Could not load the selected patient’s chart data. Relaunch from the patient chart and try again.</p>
         <dl id="results" class="results" hidden>
-          <div class="result"><dt>Height</dt><dd id="height-value">Not recorded</dd></div>
-          <div class="result"><dt>Blood pressure</dt><dd id="blood-pressure-value">Not recorded</dd></div>
-          <div class="result"><dt>HDL</dt><dd id="hdl-value">Not recorded</dd></div>
-          <div class="result"><dt>LDL</dt><dd id="ldl-value">Not recorded</dd></div>
+          <div class="result"><dt>Height</dt><dd id="height-value">Not available in this record</dd></div>
+          <div class="result"><dt>Blood pressure</dt><dd id="blood-pressure-value">Not available in this record</dd></div>
+          <div class="result"><dt>HDL</dt><dd id="hdl-value">Not available in this record</dd></div>
+          <div class="result"><dt>LDL</dt><dd id="ldl-value">Not available in this record</dd></div>
         </dl>
         <details id="history-details" class="history" hidden>
           <summary>View matching observation history</summary>
@@ -227,10 +227,10 @@
         displayObservations(summary.results);
         fillList("observation-history", summary.results, formatObservationLine);
         document.getElementById("history-details").hidden = summary.results.length === 0;
-        fillList("problems", summary.problems, function (item) { return summaryLine(item, "problem"); });
-        fillList("allergies", summary.allergies, function (item) { return summaryLine(item, "allergy"); });
-        fillList("medications", summary.medications, function (item) { return summaryLine(item, "medication"); });
-        fillList("immunizations", summary.immunizations, function (item) { return summaryLine(item, "immunization"); });
+        fillList("problems", summary.problems, function (item) { return summaryLine(item, "problem"); }, "No problem information available in this record.");
+        fillList("allergies", summary.allergies, function (item) { return summaryLine(item, "allergy"); }, "No allergy information available in this record.");
+        fillList("medications", summary.medications, function (item) { return summaryLine(item, "medication"); }, "No medication information available in this record.");
+        fillList("immunizations", summary.immunizations, function (item) { return summaryLine(item, "immunization"); }, "No immunization information available in this record.");
         renderObservationTrends(summary.results);
         renderMedicationTimeline(summary.medications);
         document.getElementById("share").disabled = false;
@@ -306,7 +306,7 @@
         }
         var date = observationDate(observation);
         if (quantity && quantity.value != null && date && Number.isFinite(Number(quantity.value))) {
-          points.push({ date: date, value: Number(quantity.value), unit: quantity.unit || quantity.code || "Unit not recorded" });
+          points.push({ date: date, value: Number(quantity.value), unit: quantity.unit || quantity.code || "Unit not available in this record" });
         }
       });
       var unique = Object.create(null);
@@ -329,7 +329,7 @@
       card.appendChild(heading);
       if (!points.length) {
         var empty = document.createElement("p");
-        empty.textContent = "No dated numeric readings in this time range.";
+        empty.textContent = "No dated numeric measurements were found for this metric in this time range.";
         card.appendChild(empty);
         holder.appendChild(card);
         return;
@@ -353,7 +353,7 @@
         if (points.length >= 2) appendTrendSvg(card, title, points, index);
         else {
           var sparse = document.createElement("p");
-          sparse.textContent = "Only one dated reading is available; a trend line needs at least two.";
+          sparse.textContent = "Only one dated measurement is available; a trend line needs at least two.";
           card.appendChild(sparse);
         }
         appendTrendTable(card, points);
@@ -490,7 +490,7 @@
       }
       dated.forEach(function (item) {
         var row = document.createElement("li");
-        var date = item.authoredOn ? formatObservationDate(item.authoredOn) : "Date not recorded";
+        var date = item.authoredOn ? formatObservationDate(item.authoredOn) : "Date not available";
         row.textContent = date + " — " + medicationName(item) + " — record status: " + (item.status || "not recorded");
         timeline.appendChild(row);
       });
@@ -547,7 +547,7 @@
         : kind === "immunization" ? codeText(resource.vaccineCode)
         : codeText(resource.code);
       var date = summaryResourceDate(resource, kind);
-      return (label || (kind === "medication" ? "Medication" : "Not recorded"))
+      return (label || (kind === "medication" ? "Medication" : "Not available in this record"))
         + (date ? " · " + formatObservationDate(date) : "");
     }
 
@@ -565,18 +565,18 @@
 
     // This function fills a visible list using text content only;
     // the student should see each resource or None recorded without unsafe HTML.
-    function fillList(id, items, label) {
+    function fillList(id, items, label, emptyMessage) {
       var list = document.getElementById(id);
       list.textContent = "";
       if (!items.length) {
         var empty = document.createElement("li");
-        empty.textContent = "None recorded";
+        empty.textContent = emptyMessage || "No information available in this record.";
         list.appendChild(empty);
         return;
       }
       items.forEach(function (item) {
         var row = document.createElement("li");
-        row.textContent = label(item) || "Not recorded";
+        row.textContent = label(item) || "Description not available in this record";
         list.appendChild(row);
       });
     }
@@ -589,9 +589,9 @@
         || names.find(function (item) { return item; });
       var given = name && Array.isArray(name.given) ? name.given.filter(Boolean).join(" ") : "";
       var displayName = name && name.text ? name.text : [given, name && name.family].filter(Boolean).join(" ");
-      document.getElementById("patient-name").textContent = displayName || "Not recorded";
-      document.getElementById("patient-gender").textContent = patient.gender || "Not recorded";
-      document.getElementById("patient-birth-date").textContent = patient.birthDate || "Not recorded";
+      document.getElementById("patient-name").textContent = displayName || "Not available in this record";
+      document.getElementById("patient-gender").textContent = patient.gender || "Not available in this record";
+      document.getElementById("patient-birth-date").textContent = patient.birthDate || "Not available in this record";
       document.getElementById("patient-age").textContent = calculateAge(patient.birthDate);
     }
 
@@ -641,15 +641,15 @@
       if (!systolic || !systolic.valueQuantity) systolic = separateSystolic;
       if (!diastolic || !diastolic.valueQuantity) diastolic = separateDiastolic;
 
-      setResult("height-value", height ? quantityText(height.valueQuantity) : "Not recorded", height && observationDate(height));
+      setResult("height-value", height ? quantityText(height.valueQuantity) : "Not available in this record", height && observationDate(height));
       var pressure = systolic || diastolic
         ? quantityText(systolic && systolic.valueQuantity) + " / " + quantityText(diastolic && diastolic.valueQuantity)
-        : "Not recorded";
+        : "Not available in this record";
       var pressureDates = [systolicObservation, diastolicObservation]
         .filter(Boolean).map(observationDate).filter(Boolean);
       setResult("blood-pressure-value", pressure, Array.from(new Set(pressureDates)).join(" · "));
-      setResult("hdl-value", hdl ? quantityText(hdl.valueQuantity) : "Not recorded", hdl && observationDate(hdl));
-      setResult("ldl-value", ldl ? quantityText(ldl.valueQuantity) : "Not recorded", ldl && observationDate(ldl));
+      setResult("hdl-value", hdl ? quantityText(hdl.valueQuantity) : "Not available in this record", hdl && observationDate(hdl));
+      setResult("ldl-value", ldl ? quantityText(ldl.valueQuantity) : "Not available in this record", ldl && observationDate(ldl));
       document.getElementById("results").hidden = false;
     }
 
@@ -829,9 +829,9 @@
     // This function reads value and unit from valueQuantity;
     // the student should see both together or Not recorded when the value is absent.
     function quantityText(quantity) {
-      if (!quantity || quantity.value == null) return "Not recorded";
+      if (!quantity || quantity.value == null) return "Not available in this record";
       var value = Number(quantity.value);
-      if (!Number.isFinite(value)) return "Not recorded";
+      if (!Number.isFinite(value)) return "Not available in this record";
       return value.toFixed(2) + (quantity.unit ? " " + quantity.unit : "");
     }
 
@@ -851,9 +851,9 @@
     // This function reads FHIR birthDate and today's date to calculate age;
     // the student should see age in years or Not recorded.
     function calculateAge(birthDate) {
-      if (!birthDate) return "Not recorded";
+      if (!birthDate) return "Not available in this record";
       var parts = birthDate.split("-").map(Number);
-      if (!parts[0] || !parts[1] || !parts[2]) return "Not recorded";
+      if (!parts[0] || !parts[1] || !parts[2]) return "Not available in this record";
       var today = new Date();
       var age = today.getFullYear() - parts[0];
       if (today.getMonth() + 1 < parts[1] || (today.getMonth() + 1 === parts[1] && today.getDate() < parts[2])) age -= 1;
