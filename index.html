@@ -31,12 +31,8 @@
     .patient-switch { margin-top: 1rem; }
     .patient-search { max-width: 38rem; margin-top: .8rem; padding: 1rem; border: 1px solid #d5dee7; border-radius: .65rem; background: #f8fafc; }
     .patient-search label { display: block; margin-bottom: .4rem; font-weight: 650; }
-    .patient-search-row { display: flex; flex-wrap: wrap; gap: .55rem; }
-    .patient-search input { flex: 1 1 14rem; min-height: 2.75rem; padding: .55rem .7rem; border: 1px solid #9aa9b6; border-radius: .45rem; font: inherit; }
-    .patient-picker { margin: .5rem 0 0; padding: 0; list-style: none; }
-    .patient-picker li + li { margin-top: .4rem; }
-    .patient-picker button { width: 100%; padding: .65rem .75rem; border: 1px solid #cbd5df; border-radius: .45rem; background: #fff; color: #174f72; text-align: left; font: inherit; cursor: pointer; }
-    .patient-picker button:hover { background: #eaf2f7; }
+    .patient-search select { width: min(100%, 38rem); min-height: 2.75rem; padding: .55rem .7rem; border: 1px solid #9aa9b6; border-radius: .45rem; background: #fff; color: inherit; font: inherit; }
+    .patient-search select:disabled { background: #edf1f4; color: #465563; }
     dt { color: #40556a; font-size: .88rem; font-weight: 650; }
     dd { margin: .18rem 0 0; overflow-wrap: anywhere; font-weight: 550; }
     .section-nav { display: flex; gap: .55rem; overflow-x: auto; padding: .25rem 0 .6rem; margin: 1rem 0 1.25rem; }
@@ -123,15 +119,13 @@
         </dl>
         <div class="patient-switch">
           <button id="patient-switch-toggle" class="share-button" type="button" aria-expanded="false" aria-controls="patient-picker">Choose another patient</button>
-          <form id="patient-search-form" class="patient-search" hidden>
-            <label for="patient-search-query">Search patients by name</label>
-            <div class="patient-search-row">
-              <input id="patient-search-query" type="search" autocomplete="off" required>
-              <button class="share-button" type="submit">Search</button>
-            </div>
+          <div id="patient-search-form" class="patient-search" hidden>
+            <label for="patient-picker">Select a patient</label>
+            <select id="patient-picker" aria-label="Select a patient" disabled>
+              <option value="">Loading available patients…</option>
+            </select>
             <p id="patient-search-status" class="muted" role="status" aria-live="polite"></p>
-            <ul id="patient-picker" class="patient-picker" aria-label="Patient search results"></ul>
-          </form>
+          </div>
         </div>
       </section>
       <nav class="section-nav" aria-label="Overview sections">
@@ -220,6 +214,8 @@
     var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
     var summary = null;
     var activeClient = null;
+    var patientChoicesLoaded = false;
+    var activePatientId = null;
 
     // This function reads the launch patient or a searched Patient resource, then requests that patient's summary data;
     // the student should see identity and refreshed results for the selected chart without authorizing again.
@@ -227,6 +223,7 @@
       var patientId = requestedPatientId || (client.patient && client.patient.id);
       if (!patientId) throw new Error("The EHR did not provide a selected patient. Relaunch the app from the patient chart.");
       activeClient = client;
+      activePatientId = patientId;
       summary = null;
       clearPatientView();
       document.getElementById("loading").hidden = false;
@@ -298,37 +295,34 @@
       document.getElementById("share-status").textContent = "Preparing the patient summary…";
     }
 
-    // This function requests Patient records matching the provider's search text using the authorized client;
-    // the student should see matching patient names without leaving the overview.
-    async function searchPatients(client, query) {
-      var bundle = await client.request("Patient?name=" + encodeURIComponent(query) + "&_count=20");
-      return bundle && Array.isArray(bundle.entry)
-        ? bundle.entry.map(function (entry) { return entry && entry.resource; })
-          .filter(function (patient) { return patient && patient.resourceType === "Patient" && patient.id; })
-        : [];
+    // This function requests all Patient resources the provider may access and follows Bundle pages;
+    // the student should see every available patient in the dropdown without leaving the overview.
+    async function loadPatientChoices(client) {
+      return requestResourceHistory(client, "Patient?_count=100")
+        .filter(function (patient) { return patient && patient.resourceType === "Patient" && patient.id; });
     }
 
-    // This function renders Patient search matches as buttons that load the selected chart with the existing authorization;
-    // the student should see each matching name and may switch directly to that patient.
+    // This function fills the patient dropdown with available Patient records;
+    // the student should see each name and ID and can choose a chart to load with this authorization.
     function showPatientChoices(patients) {
-      var list = document.getElementById("patient-picker");
-      list.textContent = "";
+      var select = document.getElementById("patient-picker");
+      select.textContent = "";
+      if (!patients.length) {
+        var empty = document.createElement("option");
+        empty.value = "";
+        empty.textContent = "No patient records available";
+        select.appendChild(empty);
+        select.disabled = true;
+        return;
+      }
       patients.forEach(function (patient) {
-        var row = document.createElement("li");
-        var button = document.createElement("button");
-        button.type = "button";
-        button.textContent = patientDisplayName(patient) + " · ID " + patient.id;
-        button.addEventListener("click", function () {
-          document.getElementById("patient-search-status").textContent = "Opening selected patient…";
-          loadPatientRecord(activeClient, patient.id).then(function (loaded) {
-            document.getElementById("patient-search-status").textContent = loaded
-              ? "Showing " + patientDisplayName(patient) + "."
-              : "The selected patient's identity is shown, but some chart sections could not be loaded.";
-          });
-        });
-        row.appendChild(button);
-        list.appendChild(row);
+        var option = document.createElement("option");
+        option.value = patient.id;
+        option.textContent = patientDisplayName(patient) + " · ID " + patient.id;
+        select.appendChild(option);
       });
+      select.value = activePatientId || "";
+      select.disabled = false;
     }
 
     // This function reads Patient.name entries safely to label search results;
@@ -960,32 +954,42 @@
       if (summary) renderObservationTrends(summary.results);
     });
 
-    document.getElementById("patient-switch-toggle").addEventListener("click", function () {
+    // This function opens the patient dropdown and requests its options the first time it is used;
+    // the student should see a loaded list of provider-accessible patients.
+    document.getElementById("patient-switch-toggle").addEventListener("click", async function () {
       var form = document.getElementById("patient-search-form");
       form.hidden = !form.hidden;
       this.setAttribute("aria-expanded", String(!form.hidden));
-      if (!form.hidden) document.getElementById("patient-search-query").focus();
+      if (form.hidden || patientChoicesLoaded || !activeClient) return;
+      var status = document.getElementById("patient-search-status");
+      var select = document.getElementById("patient-picker");
+      status.textContent = "Loading available patients…";
+      select.disabled = true;
+      try {
+        var patients = await loadPatientChoices(activeClient);
+        showPatientChoices(patients);
+        patientChoicesLoaded = true;
+        status.textContent = patients.length
+          ? patients.length + " patient record" + (patients.length === 1 ? "" : "s") + " available."
+          : "No patient records are available to this provider.";
+      } catch (error) {
+        status.textContent = "The patient list is unavailable with this SMART sandbox or authorization. Check that provider-level Patient read access was granted.";
+      }
     });
 
-    // This function reads the provider's patient-name query and requests Patient matches;
-    // the student should see a result list or a plain-language no-match or error message.
-    document.getElementById("patient-search-form").addEventListener("submit", async function (event) {
-      event.preventDefault();
-      var query = document.getElementById("patient-search-query").value.trim();
-      var status = document.getElementById("patient-search-status");
-      var list = document.getElementById("patient-picker");
-      list.textContent = "";
-      if (!query || !activeClient) return;
-      status.textContent = "Searching patients…";
-      try {
-        var matches = await searchPatients(activeClient, query);
-        showPatientChoices(matches);
-        status.textContent = matches.length
-          ? matches.length + " matching patient record" + (matches.length === 1 ? "" : "s") + " found."
-          : "No patients matched that name. Try another search.";
-      } catch (error) {
-        status.textContent = "Patient search is unavailable with this SMART sandbox or authorization. Start a new provider launch or check the granted scopes.";
-      }
+    // This function reads the chosen Patient ID from the dropdown and loads that chart using the current authorization;
+    // the student should see the selected patient's identity and refreshed summary sections.
+    document.getElementById("patient-picker").addEventListener("change", function () {
+      var selectedId = this.value;
+      if (!selectedId || selectedId === activePatientId || !activeClient) return;
+      var option = this.options[this.selectedIndex];
+      var selectedName = option ? option.textContent : "selected patient";
+      document.getElementById("patient-search-status").textContent = "Opening selected patient…";
+      loadPatientRecord(activeClient, selectedId).then(function (loaded) {
+        document.getElementById("patient-search-status").textContent = loaded
+          ? "Showing " + selectedName + "."
+          : "The selected patient's identity is shown, but some chart sections could not be loaded.";
+      });
     });
 
     document.getElementById("share").addEventListener("click", function () {
