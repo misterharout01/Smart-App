@@ -39,7 +39,7 @@ A successful launch shows the selected patient's identity, recent results, measu
 - **Chart context** shows recorded problems, allergies, medications, and immunizations.
 - **Prescription record timeline** shows MedicationRequest records and statuses. These are prescription records; they do not confirm what the patient currently takes.
 - **Create secure link** encrypts a patient summary and makes a QR code. Open the secure link or scan the QR code to view it.
-- Use **Choose another patient** to search the provider's available records and open a different chart without signing out or relaunching. Chart access depends on the sandbox granting the provider-level read scopes. Use the section links near the patient banner to jump through the overview.
+- Use **Choose another patient** to open a dropdown of the provider's available records and switch charts without signing out or relaunching. Chart access depends on the sandbox granting the provider-level read scopes. Use the section links near the patient banner to jump through the overview.
 
 ## Sandbox and access settings
 
@@ -64,7 +64,7 @@ The app requests read access only. User-level scopes allow the app to search pro
 
 ## Data shown and limitations
 
-The app reads Patient, Condition, AllergyIntolerance, MedicationRequest, Immunization, and Observation resources for the selected patient. For Observation history, it requests height (LOINC `8302-2`), blood pressure panel (`85354-9`) and systolic/diastolic components (`8480-6`, `8462-4`), HDL (`2085-9`), and LDL (`13457-7`). Searches use the selected patient ID and follow FHIR Bundle pagination. The in-app patient search requests Patient records by name and opens the selected result using the current SMART authorization.
+The app reads Patient, Condition, AllergyIntolerance, MedicationRequest, Immunization, and Observation resources for the selected patient. For Observation history, it requests height (LOINC `8302-2`), blood pressure panel (`85354-9`) and systolic/diastolic components (`8480-6`, `8462-4`), HDL (`2085-9`), and LDL (`13457-7`). Searches use the selected patient ID and follow FHIR Bundle pagination. The in-app patient dropdown loads available Patient records and opens the selected chart using the current SMART authorization.
 
 Values are displayed with units and two decimal places. Observation timestamps are formatted in the America/Chicago time zone. Charts describe recorded data; they do not label measurements healthy, risky, improving, or worsening.
 
