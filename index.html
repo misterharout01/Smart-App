@@ -199,11 +199,36 @@
       return observation && (observation.effectiveDateTime || observation.issued) || "";
     }
 
+    // This function reads an Observation timestamp and formats it in the America/Chicago time zone;
+    // the student should see YYYY-MM-DD for date-only values or a date, time, and CST/CDT for timestamps.
+    function formatObservationDate(value) {
+      if (/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return value;
+      var date = new Date(value);
+      if (Number.isNaN(date.getTime())) return value;
+      var parts = new Intl.DateTimeFormat("en-US", {
+        timeZone: "America/Chicago",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hourCycle: "h23",
+        timeZoneName: "short"
+      }).formatToParts(date);
+      var fields = {};
+      parts.forEach(function (part) { fields[part.type] = part.value; });
+      return fields.year + "-" + fields.month + "-" + fields.day + " "
+        + fields.hour + ":" + fields.minute + ":" + fields.second + " " + fields.timeZoneName;
+    }
+
     // This function reads value and unit from valueQuantity;
     // the student should see both together or Not recorded when the value is absent.
     function quantityText(quantity) {
       if (!quantity || quantity.value == null) return "Not recorded";
-      return String(quantity.value) + (quantity.unit ? " " + quantity.unit : "");
+      var value = Number(quantity.value);
+      if (!Number.isFinite(value)) return "Not recorded";
+      return value.toFixed(2) + (quantity.unit ? " " + quantity.unit : "");
     }
 
     // This function reads value text and an optional result date for one row;
@@ -214,7 +239,7 @@
       if (date) {
         var dateNode = document.createElement("span");
         dateNode.className = "date";
-        dateNode.textContent = "Date: " + date;
+        dateNode.textContent = "Date: " + formatObservationDate(date);
         target.appendChild(dateNode);
       }
     }
