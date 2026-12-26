@@ -295,15 +295,22 @@
       document.getElementById("share-status").textContent = "Preparing the patient summary…";
     }
 
-    // This function requests all Patient resources the provider may access and follows Bundle pages;
-    // the student should see every available patient in the dropdown without leaving the overview.
+    // This function requests the first page of Patient records available to the provider;
+    // the student should see up to 100 patient choices without waiting for every server page.
     async function loadPatientChoices(client) {
-      return requestResourceHistory(client, "Patient?_count=100")
-        .filter(function (patient) { return patient && patient.resourceType === "Patient" && patient.id; });
+      var request = client.request("Patient?_count=100");
+      var timeout = new Promise(function (resolve, reject) {
+        setTimeout(function () { reject(new Error("Patient list request timed out.")); }, 15000);
+      });
+      var bundle = await Promise.race([request, timeout]);
+      return bundle && Array.isArray(bundle.entry)
+        ? bundle.entry.map(function (entry) { return entry && entry.resource; })
+          .filter(function (patient) { return patient && patient.resourceType === "Patient" && patient.id; })
+        : [];
     }
 
-    // This function fills the patient dropdown with available Patient records;
-    // the student should see each name and ID and can choose a chart to load with this authorization.
+    // This function fills the patient dropdown with Patient records from the first server page;
+    // the student should see each returned name and ID and can choose a chart with this authorization.
     function showPatientChoices(patients) {
       var select = document.getElementById("patient-picker");
       select.textContent = "";
@@ -973,7 +980,9 @@
           ? patients.length + " patient record" + (patients.length === 1 ? "" : "s") + " available."
           : "No patient records are available to this provider.";
       } catch (error) {
-        status.textContent = "The patient list is unavailable with this SMART sandbox or authorization. Check that provider-level Patient read access was granted.";
+        status.textContent = error && error.message === "Patient list request timed out."
+          ? "The sandbox did not return the patient list in time. Try again, or relaunch after confirming provider-level Patient read access."
+          : "The patient list could not be loaded. Check that provider-level Patient read access was granted, then try again.";
       }
     });
 
