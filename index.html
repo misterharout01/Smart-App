@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Patient record | SMART Patient App</title>
+  <title>Pre-visit overview | SMART Patient App</title>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <style>
@@ -32,6 +32,21 @@
     .history summary { color: #075a9c; font-weight: 650; cursor: pointer; }
     .history ul { margin: .75rem 0 0; padding-left: 1.25rem; }
     .history li + li { margin-top: .5rem; }
+    .range-control { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin: 1rem 0; }
+    .range-control label { font-weight: 650; }
+    .range-control select { min-height: 2.5rem; padding: .35rem .55rem; border: 1px solid #8b9aa8; border-radius: .35rem; background: #fff; color: inherit; font: inherit; }
+    .trend-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+    .trend-card { min-width: 0; padding: 1rem; border: 1px solid #d8e0e7; border-radius: .55rem; background: #fff; }
+    .trend-card h3 { margin: 0 0 .5rem; font-size: 1.05rem; }
+    .trend-card p { margin: .4rem 0; }
+    .trend-chart { display: block; width: 100%; height: auto; margin: .5rem 0; }
+    .trend-chart text { fill: #344250; font: 12px system-ui, sans-serif; }
+    .trend-table-wrap { overflow-x: auto; }
+    .trend-table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+    .trend-table th, .trend-table td { padding: .45rem .35rem; border-top: 1px solid #d8e0e7; text-align: left; }
+    .timeline { margin: 0; padding-left: 1.4rem; }
+    .timeline li + li { margin-top: .5rem; }
+    @media (max-width: 36rem) { .trend-grid { grid-template-columns: 1fr; } }
     .notice { padding: .85rem 1rem; border-left: .25rem solid #526777; background: #fff; }
     .error { border-left-color: #a52222; }
     .summary-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 1.5rem; }
@@ -57,19 +72,20 @@
 </head>
 <body>
   <main>
-    <h1>Patient record</h1>
+    <h1>Pre-visit overview</h1>
 
     <section id="signed-out" aria-labelledby="welcome-heading">
-      <h2 id="welcome-heading">Sign in to view your record</h2>
-      <p>Sign in as the patient to see your identity and recent results from the sandbox record.</p>
+      <h2 id="welcome-heading">Launch from a patient chart</h2>
+      <p>This read-only overview opens with the patient selected by the EHR. Start the app from a SMART EHR launch; direct sign-in does not select a chart.</p>
       <ul>
-        <li><a href="./launch.html">Sign in</a></li>
+        <li><a href="https://launch.smarthealthit.org/">Open the SMART App Launcher</a></li>
         <li><a href="./health.html">Health check</a></li>
       </ul>
     </section>
 
     <section id="record" hidden aria-labelledby="record-heading">
-      <h2 id="record-heading">Your record</h2>
+      <h2 id="record-heading">Selected patient</h2>
+      <p class="muted">Read-only view of the selected patient’s chart. Confirm details and medication use with the patient.</p>
       <section class="card" aria-labelledby="identity-heading">
         <h2 id="identity-heading">Patient</h2>
         <dl class="identity">
@@ -94,6 +110,24 @@
           <summary>View matching observation history</summary>
           <ul id="observation-history"></ul>
         </details>
+      </section>
+      <section class="card" aria-labelledby="trends-heading">
+        <h2 id="trends-heading">Measurements over time</h2>
+        <p class="muted">Recorded measurements are shown by date and unit. Charts describe the values in the chart; they do not interpret clinical meaning.</p>
+        <div class="range-control">
+          <label for="trend-range">Time range</label>
+          <select id="trend-range">
+            <option value="all">All available records</option>
+            <option value="365">Past 12 months</option>
+            <option value="90">Past 90 days</option>
+          </select>
+        </div>
+        <div id="trend-charts" class="trend-grid" aria-live="polite"></div>
+      </section>
+      <section class="card" aria-labelledby="medication-history-heading">
+        <h2 id="medication-history-heading">Prescription record timeline</h2>
+        <p class="muted">MedicationRequest records show prescriptions in the chart. They do not confirm that the patient currently takes a medication.</p>
+        <ol id="medication-timeline" class="timeline"></ol>
       </section>
       <section class="summary-grid" aria-label="Additional patient information">
         <article class="card summary-card">
@@ -162,6 +196,8 @@
         fillList("allergies", summary.allergies, function (item) { return summaryLine(item, "allergy"); });
         fillList("medications", summary.medications, function (item) { return summaryLine(item, "medication"); });
         fillList("immunizations", summary.immunizations, function (item) { return summaryLine(item, "immunization"); });
+        renderObservationTrends(summary.results);
+        renderMedicationTimeline(summary.medications);
         document.getElementById("share").disabled = false;
         document.getElementById("share-status").textContent = "Your patient summary is ready to share.";
       } catch (error) {
@@ -174,9 +210,255 @@
     // This function requests one additional FHIR resource type for the authorized patient ID;
     // the student should see its entries in the matching summary section or None recorded.
     async function search(client, type, patientId) {
-      var bundle = await client.request(type + "?patient=" + encodeURIComponent(patientId) + "&_count=100");
-      return (bundle && Array.isArray(bundle.entry) ? bundle.entry : [])
-        .map(function (entry) { return entry && entry.resource; }).filter(Boolean);
+      return requestResourceHistory(client, type + "?patient=" + encodeURIComponent(patientId) + "&_count=100");
+    }
+
+    // This function requests a FHIR search and follows each Bundle next link;
+    // the student should see all matching resources for the selected patient, not only the first page.
+    async function requestResourceHistory(client, searchUrl) {
+      var resources = [];
+      var nextUrl = searchUrl;
+      var visited = Object.create(null);
+      while (nextUrl && !visited[nextUrl]) {
+        visited[nextUrl] = true;
+        var bundle = await client.request(nextUrl);
+        var entries = bundle && Array.isArray(bundle.entry) ? bundle.entry : [];
+        entries.forEach(function (entry) {
+          if (entry && entry.resource) resources.push(entry.resource);
+        });
+        var nextLink = bundle && Array.isArray(bundle.link)
+          ? bundle.link.find(function (link) { return link && link.relation === "next"; })
+          : null;
+        nextUrl = nextLink && nextLink.url;
+      }
+      return resources;
+    }
+
+    // This function reads selected Observation codes, dates, and valueQuantity fields;
+    // the student should see dated trend charts and exact tables for the available measurements.
+    function renderObservationTrends(observations) {
+      var range = document.getElementById("trend-range");
+      var days = range.value === "all" ? null : Number(range.value);
+      var cutoff = days ? Date.now() - days * 24 * 60 * 60 * 1000 : null;
+      var definitions = [
+        { title: "Height", code: "8302-2" },
+        { title: "Systolic blood pressure", code: "8480-6", panelCode: "85354-9" },
+        { title: "Diastolic blood pressure", code: "8462-4", panelCode: "85354-9" },
+        { title: "HDL", code: "2085-9" },
+        { title: "LDL", code: "13457-7" }
+      ];
+      var holder = document.getElementById("trend-charts");
+      holder.textContent = "";
+      definitions.forEach(function (definition, index) {
+        var points = trendPoints(observations, definition);
+        if (cutoff) {
+          points = points.filter(function (point) { return new Date(point.date).getTime() >= cutoff; });
+        }
+        renderTrendCard(holder, definition.title, points, index);
+      });
+    }
+
+    // This function reads Observation.code, component.code, effectiveDateTime or issued, and valueQuantity;
+    // the student should see only dated numeric readings for the selected measure.
+    function trendPoints(observations, definition) {
+      var points = [];
+      observations.forEach(function (observation) {
+        var quantity = null;
+        if (observationHasCode(observation, definition.code)) quantity = observation.valueQuantity;
+        if (definition.panelCode && observationHasCode(observation, definition.panelCode)) {
+          var component = findComponent(observation, definition.code);
+          if (component) quantity = component.valueQuantity;
+        }
+        var date = observationDate(observation);
+        if (quantity && quantity.value != null && date && Number.isFinite(Number(quantity.value))) {
+          points.push({ date: date, value: Number(quantity.value), unit: quantity.unit || quantity.code || "Unit not recorded" });
+        }
+      });
+      var unique = Object.create(null);
+      points = points.filter(function (point) {
+        var key = point.date + "|" + point.value + "|" + point.unit;
+        if (unique[key]) return false;
+        unique[key] = true;
+        return true;
+      });
+      return points.sort(function (a, b) { return new Date(a.date).getTime() - new Date(b.date).getTime(); });
+    }
+
+    // This function draws one measurement chart and its data table;
+    // the student should see a simple trend when two or more dated readings exist, plus exact values.
+    function renderTrendCard(holder, title, points, index) {
+      var card = document.createElement("article");
+      card.className = "trend-card";
+      var heading = document.createElement("h3");
+      heading.textContent = title;
+      card.appendChild(heading);
+      if (!points.length) {
+        var empty = document.createElement("p");
+        empty.textContent = "No dated numeric readings in this time range.";
+        card.appendChild(empty);
+        holder.appendChild(card);
+        return;
+      }
+
+      var units = Array.from(new Set(points.map(function (point) { return point.unit; })));
+      if (units.length > 1) {
+        units.forEach(function (unit) {
+          var unitHeading = document.createElement("p");
+          unitHeading.textContent = "Unit: " + unit;
+          card.appendChild(unitHeading);
+          appendTrendTable(card, points.filter(function (point) { return point.unit === unit; }));
+        });
+        var note = document.createElement("p");
+        note.textContent = "Readings use different units, so they are shown in separate tables without conversion.";
+        card.appendChild(note);
+      } else {
+        var unit = document.createElement("p");
+        unit.textContent = "Unit: " + units[0];
+        card.appendChild(unit);
+        if (points.length >= 2) appendTrendSvg(card, title, points, index);
+        else {
+          var sparse = document.createElement("p");
+          sparse.textContent = "Only one dated reading is available; a trend line needs at least two.";
+          card.appendChild(sparse);
+        }
+        appendTrendTable(card, points);
+      }
+      holder.appendChild(card);
+    }
+
+    // This function draws a labeled SVG line from dated numeric points;
+    // the student should see the direction and spacing of recorded measurements, not a clinical judgment.
+    function appendTrendSvg(card, label, points, index) {
+      var namespace = "http://www.w3.org/2000/svg";
+      var svg = document.createElementNS(namespace, "svg");
+      var titleId = "trend-title-" + index;
+      var descriptionId = "trend-description-" + index;
+      svg.setAttribute("viewBox", "0 0 640 240");
+      svg.setAttribute("role", "img");
+      svg.setAttribute("class", "trend-chart");
+      svg.setAttribute("aria-labelledby", titleId + " " + descriptionId);
+      var title = document.createElementNS(namespace, "title");
+      title.setAttribute("id", titleId);
+      title.textContent = label + " measurements over time";
+      svg.appendChild(title);
+      var description = document.createElementNS(namespace, "desc");
+      description.setAttribute("id", descriptionId);
+      description.textContent = "A line chart with " + points.length + " dated readings. Exact values and dates are listed in the table below.";
+      svg.appendChild(description);
+
+      var values = points.map(function (point) { return point.value; });
+      var minimum = Math.min.apply(null, values);
+      var maximum = Math.max.apply(null, values);
+      var spread = maximum - minimum || Math.max(Math.abs(maximum) * 0.1, 1);
+      var low = minimum - spread * 0.1;
+      var high = maximum + spread * 0.1;
+      var xStart = 54, xEnd = 610, yTop = 30, yBottom = 190;
+      [0, 0.5, 1].forEach(function (step) {
+        var y = yBottom - step * (yBottom - yTop);
+        var grid = document.createElementNS(namespace, "line");
+        grid.setAttribute("x1", xStart);
+        grid.setAttribute("x2", xEnd);
+        grid.setAttribute("y1", y);
+        grid.setAttribute("y2", y);
+        grid.setAttribute("stroke", "#cbd5df");
+        grid.setAttribute("stroke-width", "1");
+        svg.appendChild(grid);
+        var tick = document.createElementNS(namespace, "text");
+        tick.setAttribute("x", "2");
+        tick.setAttribute("y", y + 4);
+        tick.textContent = (low + step * (high - low)).toFixed(2);
+        svg.appendChild(tick);
+      });
+      var polyline = document.createElementNS(namespace, "polyline");
+      var coordinates = points.map(function (point, pointIndex) {
+        var x = xStart + pointIndex * (xEnd - xStart) / Math.max(points.length - 1, 1);
+        var y = yBottom - (point.value - low) / (high - low) * (yBottom - yTop);
+        return { x: x, y: y, point: point };
+      });
+      polyline.setAttribute("points", coordinates.map(function (item) { return item.x + "," + item.y; }).join(" "));
+      polyline.setAttribute("fill", "none");
+      polyline.setAttribute("stroke", "#075a9c");
+      polyline.setAttribute("stroke-width", "3");
+      svg.appendChild(polyline);
+      coordinates.forEach(function (item) {
+        var circle = document.createElementNS(namespace, "circle");
+        circle.setAttribute("cx", item.x);
+        circle.setAttribute("cy", item.y);
+        circle.setAttribute("r", "5");
+        circle.setAttribute("fill", "#fff");
+        circle.setAttribute("stroke", "#075a9c");
+        circle.setAttribute("stroke-width", "3");
+        var pointLabel = document.createElementNS(namespace, "title");
+        pointLabel.textContent = formatObservationDate(item.point.date) + ": " + item.point.value.toFixed(2) + " " + item.point.unit;
+        circle.appendChild(pointLabel);
+        svg.appendChild(circle);
+      });
+      var first = document.createElementNS(namespace, "text");
+      first.setAttribute("x", xStart);
+      first.setAttribute("y", "220");
+      first.textContent = formatObservationDate(points[0].date).slice(0, 10);
+      svg.appendChild(first);
+      var last = document.createElementNS(namespace, "text");
+      last.setAttribute("x", xEnd);
+      last.setAttribute("y", "220");
+      last.setAttribute("text-anchor", "end");
+      last.textContent = formatObservationDate(points[points.length - 1].date).slice(0, 10);
+      svg.appendChild(last);
+      card.appendChild(svg);
+    }
+
+    // This function reads dated values from one metric and adds an equivalent HTML table;
+    // the student should see each exact measurement in a screen-reader and keyboard-friendly format.
+    function appendTrendTable(card, points) {
+      var wrap = document.createElement("div");
+      wrap.className = "trend-table-wrap";
+      var table = document.createElement("table");
+      table.className = "trend-table";
+      var head = document.createElement("thead");
+      var headerRow = document.createElement("tr");
+      ["Date", "Value", "Unit"].forEach(function (label) {
+        var cell = document.createElement("th");
+        cell.scope = "col";
+        cell.textContent = label;
+        headerRow.appendChild(cell);
+      });
+      head.appendChild(headerRow);
+      table.appendChild(head);
+      var body = document.createElement("tbody");
+      points.forEach(function (point) {
+        var row = document.createElement("tr");
+        [formatObservationDate(point.date), point.value.toFixed(2), point.unit].forEach(function (value) {
+          var cell = document.createElement("td");
+          cell.textContent = value;
+          row.appendChild(cell);
+        });
+        body.appendChild(row);
+      });
+      table.appendChild(body);
+      wrap.appendChild(table);
+      card.appendChild(wrap);
+    }
+
+    // This function reads MedicationRequest.authoredOn, medication name, and status;
+    // the student should see prescription records in date order without implying that a medicine was taken.
+    function renderMedicationTimeline(items) {
+      var timeline = document.getElementById("medication-timeline");
+      timeline.textContent = "";
+      var dated = items.slice().sort(function (a, b) {
+        return new Date(b.authoredOn || 0).getTime() - new Date(a.authoredOn || 0).getTime();
+      });
+      if (!dated.length) {
+        var empty = document.createElement("li");
+        empty.textContent = "No prescription records returned.";
+        timeline.appendChild(empty);
+        return;
+      }
+      dated.forEach(function (item) {
+        var row = document.createElement("li");
+        var date = item.authoredOn ? formatObservationDate(item.authoredOn) : "Date not recorded";
+        row.textContent = date + " — " + medicationName(item) + " — record status: " + (item.status || "not recorded");
+        timeline.appendChild(row);
+      });
     }
 
     // This function reads Observation.code, component.valueQuantity, valueQuantity, valueString, and result dates;
@@ -283,17 +565,19 @@
     async function requestObservations(client, patientId) {
       var codes = ["8302-2", "85354-9", "8480-6", "8462-4", "2085-9", "13457-7"];
       var requests = codes.map(function (code) {
-        return client.request("Observation?patient=" + encodeURIComponent(patientId)
+        return requestResourceHistory(client, "Observation?patient=" + encodeURIComponent(patientId)
           + "&code=" + encodeURIComponent(code) + "&_sort=-date&_count=100");
       });
-      var bundles = await Promise.all(requests);
-      return bundles.reduce(function (all, bundle) {
-        var entries = bundle && Array.isArray(bundle.entry) ? bundle.entry : [];
-        entries.forEach(function (entry) {
-          if (entry && entry.resource && entry.resource.resourceType === "Observation") all.push(entry.resource);
-        });
-        return all;
-      }, []);
+      var groups = await Promise.all(requests);
+      var observations = groups.reduce(function (all, group) { return all.concat(group); }, []);
+      var seen = Object.create(null);
+      return observations.filter(function (observation) {
+        var key = observation.id ? "Observation/" + observation.id
+          : JSON.stringify([observation.code, observation.effectiveDateTime, observation.issued, observation.valueQuantity, observation.component]);
+        if (seen[key]) return false;
+        seen[key] = true;
+        return observation.resourceType === "Observation";
+      });
     }
 
     // This function reads Observation.code, effectiveDateTime or issued, valueQuantity, and blood pressure components;
@@ -539,6 +823,11 @@
       if (today.getMonth() + 1 < parts[1] || (today.getMonth() + 1 === parts[1] && today.getDate() < parts[2])) age -= 1;
       return age + " years";
     }
+
+    // This function rerenders the point-in-time view when the reviewer chooses a different date range.
+    document.getElementById("trend-range").addEventListener("change", function () {
+      if (summary) renderObservationTrends(summary.results);
+    });
 
     document.getElementById("share").addEventListener("click", function () {
       if (!summary) return;
