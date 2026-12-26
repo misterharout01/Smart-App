@@ -29,18 +29,24 @@
       + btoa(JSON.stringify(launchOptions)).replace(/=+$/g, "").replace(/\+/g, "-").replace(/\//g, "_")
       + "/fhir";
 
-    // authorize() redirects the browser. Code after it does not run
-    // unless the sandbox cannot be reached.
-    FHIR.oauth2.authorize({
+    // Use the EHR-provided iss for a SMART Launcher/EHR launch. If this page
+    // was opened directly, use the sandbox configured above for patient sign-in.
+    var authOptions = {
       // Public client. The sandbox does not require a registered secret.
       clientId: "my_web_app",
       // Requests sign-in identity and read access to this patient's Patient and Observation resources.
       scope: "launch/patient openid fhirUser patient/Patient.read patient/AllergyIntolerance.read patient/Condition.read patient/MedicationRequest.read patient/Immunization.read patient/Observation.read",
       // Must be this app's index.html. fhir-client turns the relative URL
       // into the full GitHub Pages URL before sending it.
-      redirectUri: "index.html",
-      iss: sandboxIss
-    }).catch(function (error) {
+      redirectUri: "index.html"
+    };
+    if (!new URLSearchParams(location.search).has("iss")) {
+      authOptions.iss = sandboxIss;
+    }
+
+    // authorize() redirects the browser. Code after it does not run
+    // unless authorization cannot be started.
+    FHIR.oauth2.authorize(authOptions).catch(function (error) {
       document.querySelector("h1").textContent = "Could not start sign-in";
       document.getElementById("error").textContent = error.message || String(error);
     });
