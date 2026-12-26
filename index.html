@@ -243,7 +243,7 @@
     }
 
     // This function requests one additional FHIR resource type for the authorized patient ID;
-    // the student should see its entries in the matching summary section or None recorded.
+    // the student should see its entries in the matching summary section or a section-specific unavailable message.
     async function search(client, type, patientId) {
       return requestResourceHistory(client, type + "?patient=" + encodeURIComponent(patientId) + "&_count=100");
     }
@@ -491,7 +491,7 @@
       dated.forEach(function (item) {
         var row = document.createElement("li");
         var date = item.authoredOn ? formatObservationDate(item.authoredOn) : "Date not available";
-        row.textContent = date + " — " + medicationName(item) + " — record status: " + (item.status || "not recorded");
+        row.textContent = date + " — " + medicationName(item) + " — record status: " + (item.status || "status not available in this record");
         timeline.appendChild(row);
       });
     }
@@ -564,7 +564,7 @@
     }
 
     // This function fills a visible list using text content only;
-    // the student should see each resource or None recorded without unsafe HTML.
+    // the student should see each resource or a section-specific unavailable message without unsafe HTML.
     function fillList(id, items, label, emptyMessage) {
       var list = document.getElementById(id);
       list.textContent = "";
