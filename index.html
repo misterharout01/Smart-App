@@ -57,7 +57,7 @@
     .trend-table { width: 100%; border-collapse: collapse; font-size: .92rem; }
     .trend-table th, .trend-table td { padding: .5rem .4rem; border-top: 1px solid #d8e0e7; text-align: left; }
     .context-heading { margin: 1.4rem 0 .75rem; font-size: 1.3rem; }
-    .summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .9rem; }
+    .summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .9rem; }
     .summary-card { margin: 0; }
     .summary-card h3 { margin-bottom: .55rem; font-size: 1.05rem; }
     .summary-card ul { margin: 0; padding-left: 1.2rem; }
@@ -103,7 +103,7 @@
       </ul>
     </section>
 
-    <section id="record" hidden aria-labelledby="record-heading">
+    <section id="record" hidden aria-labelledby="identity-heading">
       <section class="card patient-card" aria-labelledby="identity-heading">
         <p class="eyebrow">Selected patient · read-only chart context</p>
         <h2 id="identity-heading"><span id="patient-name">Not recorded</span></h2>
@@ -123,9 +123,9 @@
       <section class="card" aria-labelledby="results-heading">
         <h2 id="results-heading">Recent results</h2>
         <p class="muted">Latest recorded values for the selected patient.</p>
-        <p id="loading" class="notice" role="status" aria-live="polite">Loading your recent results…</p>
-        <p id="empty-state" class="notice" hidden>The sandbox patient has no matching observations.</p>
-        <p id="observation-error" class="notice error" role="alert" hidden>Recent results could not be loaded. Please try signing in again later.</p>
+        <p id="loading" class="notice" role="status" aria-live="polite">Loading recorded measurements…</p>
+        <p id="empty-state" class="notice" hidden>No matching observations were returned for the selected patient.</p>
+        <p id="observation-error" class="notice error" role="alert" hidden>Could not load the selected patient’s observations. Relaunch from the patient chart and try again.</p>
         <dl id="results" class="results" hidden>
           <div class="result"><dt>Height</dt><dd id="height-value">Not recorded</dd></div>
           <div class="result"><dt>Blood pressure</dt><dd id="blood-pressure-value">Not recorded</dd></div>
@@ -192,7 +192,7 @@
       <p><a href="./" id="sign-out">Sign out</a></p>
     </section>
 
-    <p id="auth-error" class="notice error" role="alert" hidden>We could not open your patient record. Please use Sign in to try again.</p>
+    <p id="auth-error" class="notice error" role="alert" hidden>The selected patient record could not be opened. Relaunch the app from the patient chart.</p>
   </main>
   <script>
     var params = new URLSearchParams(location.search);
