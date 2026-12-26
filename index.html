@@ -448,7 +448,7 @@
     // This function reads an Observation timestamp and formats it in the America/Chicago time zone;
     // the student should see YYYY-MM-DD for date-only values or a date, time, and CST/CDT for timestamps.
     function formatObservationDate(value) {
-      if (/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return value;
+      if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
       var date = new Date(value);
       if (Number.isNaN(date.getTime())) return value;
       var parts = new Intl.DateTimeFormat("en-US", {
