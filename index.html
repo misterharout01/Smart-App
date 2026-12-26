@@ -555,6 +555,11 @@
         if (cameBackFromAuth) document.getElementById("auth-error").hidden = false;
       });
 
+    // When the student leaves this record page, clear its saved SMART session so a new sign-in can select another patient.
+    window.addEventListener("pagehide", function () {
+      sessionStorage.clear();
+    });
+
     document.getElementById("sign-out").addEventListener("click", function (event) {
       event.preventDefault();
       sessionStorage.clear();
