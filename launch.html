@@ -32,8 +32,8 @@
       FHIR.oauth2.authorize({
         // This public client identifier names the app to the sandbox; it is not a password, client secret, or access token.
         clientId: "my_web_app",
-        // The launch scope requests the EHR launch context; patient read scopes limit clinical data access to that patient.
-        scope: "launch openid fhirUser patient/Patient.read patient/AllergyIntolerance.read patient/Condition.read patient/MedicationRequest.read patient/Immunization.read patient/Observation.read",
+        // The launch scope requests the EHR context; user read scopes let the signed-in provider search and open charts they may access.
+        scope: "launch openid fhirUser user/Patient.read user/AllergyIntolerance.read user/Condition.read user/MedicationRequest.read user/Immunization.read user/Observation.read",
         // The EHR returns the browser to this static page to finish authorization and load the overview.
         redirectUri: "index.html"
       }).catch(function (error) {
