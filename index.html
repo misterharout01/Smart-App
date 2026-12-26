@@ -28,6 +28,10 @@
     .result:first-child { border-top: 0; padding-top: 0; }
     .result:last-child { padding-bottom: 0; }
     .date { display: block; margin-top: .2rem; color: #465563; font-size: .92rem; }
+    .history { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid #d8e0e7; }
+    .history summary { color: #075a9c; font-weight: 650; cursor: pointer; }
+    .history ul { margin: .75rem 0 0; padding-left: 1.25rem; }
+    .history li + li { margin-top: .5rem; }
     .notice { padding: .85rem 1rem; border-left: .25rem solid #526777; background: #fff; }
     .error { border-left-color: #a52222; }
     .summary-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 1.5rem; }
@@ -86,6 +90,10 @@
           <div class="result"><dt>HDL</dt><dd id="hdl-value">Not recorded</dd></div>
           <div class="result"><dt>LDL</dt><dd id="ldl-value">Not recorded</dd></div>
         </dl>
+        <details id="history-details" class="history" hidden>
+          <summary>View matching observation history</summary>
+          <ul id="observation-history"></ul>
+        </details>
       </section>
       <section class="summary-grid" aria-label="Additional patient information">
         <article class="card summary-card">
@@ -121,6 +129,7 @@
   <script>
     var params = new URLSearchParams(location.search);
     var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
+    var summary = null;
 
     // This function reads the signed-in patient's Patient resource and requests that patient's summary resources;
     // the student should see identity, recent results, and the restored summary sections.
@@ -147,6 +156,8 @@
           results: rows[4]
         };
         displayObservations(summary.results);
+        fillList("observation-history", summary.results, formatObservationLine);
+        document.getElementById("history-details").hidden = summary.results.length === 0;
         fillList("problems", summary.problems, function (item) { return summaryLine(item, "problem"); });
         fillList("allergies", summary.allergies, function (item) { return summaryLine(item, "allergy"); });
         fillList("medications", summary.medications, function (item) { return summaryLine(item, "medication"); });
@@ -166,6 +177,33 @@
       var bundle = await client.request(type + "?patient=" + encodeURIComponent(patientId) + "&_count=100");
       return (bundle && Array.isArray(bundle.entry) ? bundle.entry : [])
         .map(function (entry) { return entry && entry.resource; }).filter(Boolean);
+    }
+
+    // This function reads Observation.code, component.valueQuantity, valueQuantity, valueString, and result dates;
+    // the student should see each matching observation with two decimal places and Central time.
+    function formatObservationLine(observation) {
+      var labels = {
+        "8302-2": "Height",
+        "85354-9": "Blood pressure",
+        "8480-6": "Systolic blood pressure",
+        "8462-4": "Diastolic blood pressure",
+        "2085-9": "HDL",
+        "13457-7": "LDL"
+      };
+      var code = observation && observation.code && Array.isArray(observation.code.coding)
+        ? observation.code.coding.find(function (coding) { return coding && labels[coding.code]; })
+        : null;
+      var name = code ? labels[code.code] : codeText(observation && observation.code) || "Observation";
+      var value = quantityText(observation && observation.valueQuantity);
+      if (observation && observation.valueString) value = observation.valueString;
+      if (observation && Array.isArray(observation.component) && observation.component.length) {
+        var systolic = findComponent(observation, "8480-6");
+        var diastolic = findComponent(observation, "8462-4");
+        value = quantityText(systolic && systolic.valueQuantity) + " / "
+          + quantityText(diastolic && diastolic.valueQuantity);
+      }
+      var date = observationDate(observation);
+      return name + ": " + value + (date ? " · " + formatObservationDate(date) : "");
     }
 
     // This function reads CodeableConcept.text and its first coding display or code;
