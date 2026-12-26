@@ -168,6 +168,23 @@
         .map(function (entry) { return entry && entry.resource; }).filter(Boolean);
     }
 
+    // This function reads CodeableConcept.text and its first coding display or code;
+    // the student should see a readable label for problems, allergies, or vaccines.
+    function codeText(codeable) {
+      if (!codeable) return "";
+      if (codeable.text) return codeable.text;
+      var coding = Array.isArray(codeable.coding) ? codeable.coding[0] : null;
+      return (coding && (coding.display || coding.code)) || "";
+    }
+
+    // This function reads MedicationRequest medicationCodeableConcept or medicationReference;
+    // the student should see the medication name in the Medications section.
+    function medicationName(resource) {
+      return codeText(resource.medicationCodeableConcept)
+        || (resource.medicationReference && resource.medicationReference.display)
+        || "Medication";
+    }
+
     // This function reads a resource's label, value, and available date fields;
     // the student should see clear patient-facing text with dates in Central time.
     function summaryLine(resource, kind) {
