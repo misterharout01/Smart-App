@@ -827,7 +827,7 @@
     }
 
     // This function reads value and unit from valueQuantity;
-    // the student should see both together or Not recorded when the value is absent.
+    // the student should see both together or a clear unavailable-in-record message when the value is absent.
     function quantityText(quantity) {
       if (!quantity || quantity.value == null) return "Not available in this record";
       var value = Number(quantity.value);
@@ -849,7 +849,7 @@
     }
 
     // This function reads FHIR birthDate and today's date to calculate age;
-    // the student should see age in years or Not recorded.
+    // the student should see age in years or an unavailable-in-record message.
     function calculateAge(birthDate) {
       if (!birthDate) return "Not available in this record";
       var parts = birthDate.split("-").map(Number);
