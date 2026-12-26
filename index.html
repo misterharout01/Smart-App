@@ -168,7 +168,8 @@
     // This function reads the signed-in patient's Patient resource and requests that patient's summary resources;
     // the student should see identity, recent results, and the restored summary sections.
     async function loadPatientRecord(client) {
-      var patientId = client.patient.id;
+      var patientId = client.patient && client.patient.id;
+      if (!patientId) throw new Error("The EHR did not provide a selected patient. Relaunch the app from the patient chart.");
       var patient = await client.patient.read();
       displayIdentity(patient);
       document.getElementById("signed-out").hidden = true;
@@ -840,8 +841,14 @@
 
     FHIR.oauth2.ready()
       .then(loadPatientRecord)
-      .catch(function () {
-        if (cameBackFromAuth) document.getElementById("auth-error").hidden = false;
+      .catch(function (error) {
+        if (cameBackFromAuth) {
+          var message = error && error.message;
+          if (message && message.indexOf("selected patient") >= 0) {
+            document.getElementById("auth-error").textContent = message;
+          }
+          document.getElementById("auth-error").hidden = false;
+        }
       });
 
     // When the student leaves this record page, clear its saved SMART session so a new sign-in can select another patient.
