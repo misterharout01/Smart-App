@@ -264,11 +264,13 @@
         renderMedicationTimeline(summary.medications);
         document.getElementById("share").disabled = false;
         document.getElementById("share-status").textContent = "Your patient summary is ready to share.";
+        return true;
       } catch (error) {
         document.getElementById("loading").hidden = true;
         document.getElementById("observation-error").hidden = false;
         document.getElementById("observation-error").textContent = "Could not load this patient’s chart. Search for another patient or try again.";
         document.getElementById("share-status").textContent = "The summary could not be prepared for sharing.";
+        return false;
       }
     }
 
@@ -318,8 +320,10 @@
         button.textContent = patientDisplayName(patient) + " · ID " + patient.id;
         button.addEventListener("click", function () {
           document.getElementById("patient-search-status").textContent = "Opening selected patient…";
-          loadPatientRecord(activeClient, patient.id).then(function () {
-            document.getElementById("patient-search-status").textContent = "Showing " + patientDisplayName(patient) + ".";
+          loadPatientRecord(activeClient, patient.id).then(function (loaded) {
+            document.getElementById("patient-search-status").textContent = loaded
+              ? "Showing " + patientDisplayName(patient) + "."
+              : "The selected patient's identity is shown, but some chart sections could not be loaded.";
           });
         });
         row.appendChild(button);
