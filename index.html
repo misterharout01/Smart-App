@@ -28,11 +28,6 @@
     .patient-card { border-top: .3rem solid #176b87; }
     .identity { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .9rem 1.5rem; margin: 1rem 0 0; }
     .identity div { min-width: 0; }
-    .patient-switch { margin-top: 1rem; }
-    .patient-search { max-width: 38rem; margin-top: .8rem; padding: 1rem; border: 1px solid #d5dee7; border-radius: .65rem; background: #f8fafc; }
-    .patient-search label { display: block; margin-bottom: .4rem; font-weight: 650; }
-    .patient-search select { width: min(100%, 38rem); min-height: 2.75rem; padding: .55rem .7rem; border: 1px solid #9aa9b6; border-radius: .45rem; background: #fff; color: inherit; font: inherit; }
-    .patient-search select:disabled { background: #edf1f4; color: #465563; }
     dt { color: #40556a; font-size: .88rem; font-weight: 650; }
     dd { margin: .18rem 0 0; overflow-wrap: anywhere; font-weight: 550; }
     .section-nav { display: flex; gap: .55rem; overflow-x: auto; padding: .25rem 0 .6rem; margin: 1rem 0 1.25rem; }
@@ -100,10 +95,10 @@
     </header>
 
     <section id="signed-out" aria-labelledby="welcome-heading">
-      <h2 id="welcome-heading">Launch from a patient chart</h2>
-      <p>This read-only overview opens with the patient selected by the EHR. Start the app from a SMART EHR launch; direct sign-in does not select a chart.</p>
+      <h2 id="welcome-heading">Sign in and choose a patient</h2>
+      <p>The SMART sandbox will first ask you to choose a synthetic provider, then a patient, and then approve the app’s requested read access.</p>
       <ul>
-        <li><a href="https://launch.smarthealthit.org/">Open the SMART App Launcher</a></li>
+        <li><a href="./launch.html">Continue to SMART sign-in</a></li>
         <li><a href="./health.html">Health check</a></li>
       </ul>
     </section>
@@ -117,16 +112,6 @@
           <div><dt>Birth date</dt><dd id="patient-birth-date">Not available in this record</dd></div>
           <div><dt>Age</dt><dd id="patient-age">Not available in this record</dd></div>
         </dl>
-        <div class="patient-switch">
-          <button id="patient-switch-toggle" class="share-button" type="button" aria-expanded="false" aria-controls="patient-picker">Choose another patient</button>
-          <div id="patient-search-form" class="patient-search" hidden>
-            <label for="patient-picker">Select a patient</label>
-            <select id="patient-picker" aria-label="Select a patient" disabled>
-              <option value="">Loading available patients…</option>
-            </select>
-            <p id="patient-search-status" class="muted" role="status" aria-live="polite"></p>
-          </div>
-        </div>
       </section>
       <nav class="section-nav" aria-label="Overview sections">
         <a href="#results-heading">Recent results</a>
@@ -204,7 +189,7 @@
           </figure>
         </div>
       </section>
-      <p><a href="./" id="sign-out">Sign out</a></p>
+      <p><a href="./launch.html" id="sign-out">Sign out and choose another patient</a></p>
     </section>
 
     <p id="auth-error" class="notice error" role="alert" hidden>The selected patient record could not be opened. Relaunch the app from the patient chart.</p>
@@ -213,17 +198,12 @@
     var params = new URLSearchParams(location.search);
     var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
     var summary = null;
-    var activeClient = null;
-    var patientChoicesLoaded = false;
-    var activePatientId = null;
 
-    // This function reads the launch patient or a searched Patient resource, then requests that patient's summary data;
-    // the student should see identity and refreshed results for the selected chart without authorizing again.
-    async function loadPatientRecord(client, requestedPatientId) {
-      var patientId = requestedPatientId || (client.patient && client.patient.id);
-      if (!patientId) throw new Error("The EHR did not provide a selected patient. Relaunch the app from the patient chart.");
-      activeClient = client;
-      activePatientId = patientId;
+    // This function reads the Patient resource supplied by the SMART patient launch and requests that patient's summary data;
+    // the student should see identity and refreshed results for the patient selected during authorization.
+    async function loadPatientRecord(client) {
+      var patientId = client.patient && client.patient.id;
+      if (!patientId) throw new Error("The sandbox did not return a selected patient. Start again from the sign-in page.");
       summary = null;
       clearPatientView();
       document.getElementById("loading").hidden = false;
@@ -231,9 +211,7 @@
       document.getElementById("record").hidden = false;
 
       try {
-        var patient = requestedPatientId
-          ? await client.request("Patient/" + encodeURIComponent(patientId))
-          : await client.patient.read();
+        var patient = await client.patient.read();
         displayIdentity(patient);
         var rows = await Promise.all([
           search(client, "Condition", patientId),
@@ -261,13 +239,11 @@
         renderMedicationTimeline(summary.medications);
         document.getElementById("share").disabled = false;
         document.getElementById("share-status").textContent = "Your patient summary is ready to share.";
-        return true;
       } catch (error) {
         document.getElementById("loading").hidden = true;
         document.getElementById("observation-error").hidden = false;
-        document.getElementById("observation-error").textContent = "Could not load this patient’s chart. Search for another patient or try again.";
+        document.getElementById("observation-error").textContent = "Could not load this patient’s chart. Return to sign-in and try another patient.";
         document.getElementById("share-status").textContent = "The summary could not be prepared for sharing.";
-        return false;
       }
     }
 
@@ -293,43 +269,6 @@
       document.getElementById("qr-figure").hidden = true;
       document.getElementById("qr").textContent = "";
       document.getElementById("share-status").textContent = "Preparing the patient summary…";
-    }
-
-    // This function requests the first page of Patient records available to the provider;
-    // the student should see up to 100 patient choices without waiting for every server page.
-    async function loadPatientChoices(client) {
-      var request = client.request("Patient?_count=100");
-      var timeout = new Promise(function (resolve, reject) {
-        setTimeout(function () { reject(new Error("Patient list request timed out.")); }, 15000);
-      });
-      var bundle = await Promise.race([request, timeout]);
-      return bundle && Array.isArray(bundle.entry)
-        ? bundle.entry.map(function (entry) { return entry && entry.resource; })
-          .filter(function (patient) { return patient && patient.resourceType === "Patient" && patient.id; })
-        : [];
-    }
-
-    // This function fills the patient dropdown with Patient records from the first server page;
-    // the student should see each returned name and ID and can choose a chart with this authorization.
-    function showPatientChoices(patients) {
-      var select = document.getElementById("patient-picker");
-      select.textContent = "";
-      if (!patients.length) {
-        var empty = document.createElement("option");
-        empty.value = "";
-        empty.textContent = "No patient records available";
-        select.appendChild(empty);
-        select.disabled = true;
-        return;
-      }
-      patients.forEach(function (patient) {
-        var option = document.createElement("option");
-        option.value = patient.id;
-        option.textContent = patientDisplayName(patient) + " · ID " + patient.id;
-        select.appendChild(option);
-      });
-      select.value = activePatientId || "";
-      select.disabled = false;
     }
 
     // This function reads Patient.name entries safely to label search results;
@@ -961,46 +900,6 @@
       if (summary) renderObservationTrends(summary.results);
     });
 
-    // This function opens the patient dropdown and requests its options the first time it is used;
-    // the student should see a loaded list of provider-accessible patients.
-    document.getElementById("patient-switch-toggle").addEventListener("click", async function () {
-      var form = document.getElementById("patient-search-form");
-      form.hidden = !form.hidden;
-      this.setAttribute("aria-expanded", String(!form.hidden));
-      if (form.hidden || patientChoicesLoaded || !activeClient) return;
-      var status = document.getElementById("patient-search-status");
-      var select = document.getElementById("patient-picker");
-      status.textContent = "Loading available patients…";
-      select.disabled = true;
-      try {
-        var patients = await loadPatientChoices(activeClient);
-        showPatientChoices(patients);
-        patientChoicesLoaded = true;
-        status.textContent = patients.length
-          ? patients.length + " patient record" + (patients.length === 1 ? "" : "s") + " available."
-          : "No patient records are available to this provider.";
-      } catch (error) {
-        status.textContent = error && error.message === "Patient list request timed out."
-          ? "The sandbox did not return the patient list in time. Try again, or relaunch after confirming provider-level Patient read access."
-          : "The patient list could not be loaded. Check that provider-level Patient read access was granted, then try again.";
-      }
-    });
-
-    // This function reads the chosen Patient ID from the dropdown and loads that chart using the current authorization;
-    // the student should see the selected patient's identity and refreshed summary sections.
-    document.getElementById("patient-picker").addEventListener("change", function () {
-      var selectedId = this.value;
-      if (!selectedId || selectedId === activePatientId || !activeClient) return;
-      var option = this.options[this.selectedIndex];
-      var selectedName = option ? option.textContent : "selected patient";
-      document.getElementById("patient-search-status").textContent = "Opening selected patient…";
-      loadPatientRecord(activeClient, selectedId).then(function (loaded) {
-        document.getElementById("patient-search-status").textContent = loaded
-          ? "Showing " + selectedName + "."
-          : "The selected patient's identity is shown, but some chart sections could not be loaded.";
-      });
-    });
-
     document.getElementById("share").addEventListener("click", function () {
       if (!summary) return;
       document.getElementById("share").disabled = true;
@@ -1030,7 +929,7 @@
     document.getElementById("sign-out").addEventListener("click", function (event) {
       event.preventDefault();
       sessionStorage.clear();
-      location.href = "./";
+      location.href = "./launch.html";
     });
   </script>
 </body>
