@@ -65,6 +65,11 @@
     .timeline { margin: 0; padding-left: 1.35rem; }
     .timeline li + li { margin-top: .55rem; }
     .share-layout { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1.25rem; }
+    .share-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem .9rem; margin: .75rem 0 1.1rem; padding: 1rem; border: 1px solid #d5dee7; border-radius: .65rem; }
+    .share-options legend { padding: 0 .3rem; font-weight: 700; }
+    .share-options label { display: flex; align-items: center; gap: .55rem; min-height: 2rem; font-weight: 550; }
+    .share-options input { width: 1.15rem; height: 1.15rem; accent-color: #075a9c; }
+
     .share-copy { flex: 1 1 16rem; }
     .share-button { min-height: 2.75rem; padding: .65rem 1rem; border: 0; border-radius: .5rem; background: #075a9c; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
     .share-button:hover { background: #064777; }
@@ -81,7 +86,7 @@
     }
     @media (max-width: 38rem) {
       main { padding-top: 1.25rem; }
-      .identity, .results, .trend-grid, .summary-grid { grid-template-columns: 1fr; }
+      .identity, .results, .trend-grid, .summary-grid, .share-options { grid-template-columns: 1fr; }
       .section-nav { margin-top: .75rem; }
     }
   </style>
@@ -176,9 +181,21 @@
       </section>
       <section class="card" aria-labelledby="share-heading">
         <h2 id="share-heading">SMART Health Link</h2>
+        <p class="muted">Choose the information to include. Patient identity is always included so the recipient can tell whose record this is. Optional items start unchecked.</p>
+        <fieldset class="share-options">
+          <legend>Include in this link</legend>
+          <label><input type="checkbox" id="share-height"> Height results</label>
+          <label><input type="checkbox" id="share-blood-pressure"> Blood pressure results</label>
+          <label><input type="checkbox" id="share-hdl"> HDL results</label>
+          <label><input type="checkbox" id="share-ldl"> LDL results</label>
+          <label><input type="checkbox" id="share-problems"> Problems</label>
+          <label><input type="checkbox" id="share-allergies"> Allergies</label>
+          <label><input type="checkbox" id="share-medications"> Medication records</label>
+          <label><input type="checkbox" id="share-immunizations"> Immunizations</label>
+        </fieldset>
         <div class="share-layout">
           <div class="share-copy">
-            <p class="muted">Create an encrypted summary link for the patient or care team. The QR code opens the same link.</p>
+            <p class="muted">Create an encrypted link with the checked information. The QR code opens the same link.</p>
             <button id="share" class="share-button" type="button" disabled>Create secure link</button>
             <p id="share-status" class="muted" role="status" aria-live="polite">Preparing the patient summary…</p>
             <a id="share-link" class="share-link" hidden target="_blank" rel="noopener noreferrer">Open secure patient summary</a>
@@ -688,16 +705,16 @@
       document.getElementById("results").hidden = false;
     }
 
-    // This function encrypts the patient summary, uploads the encrypted file, and builds its SMART Health Link;
-    // the student should see a copyable link and a QR code when sharing succeeds.
-    async function createHealthLink(data) {
+    // This function encrypts only the patient identity and sections selected by the checkboxes, then uploads the encrypted file;
+    // the student should see a link and QR code containing only the chosen information.
+    async function createHealthLink(data, selection) {
       var status = document.getElementById("share-status");
       var button = document.getElementById("share");
-      status.textContent = "Encrypting the summary…";
+      status.textContent = "Encrypting the selected information…";
       var jose = await import("https://cdn.jsdelivr.net/npm/jose@4.15.5/+esm");
       var tokenKey = crypto.getRandomValues(new Uint8Array(32));
       var key = base64url(tokenKey);
-      var token = await new jose.CompactEncrypt(new TextEncoder().encode(JSON.stringify(ipsBundle(data))))
+      var token = await new jose.CompactEncrypt(new TextEncoder().encode(JSON.stringify(ipsBundle(data, selection))))
         .setProtectedHeader({ alg: "dir", enc: "A256GCM", cty: "application/fhir+json" })
         .encrypt(tokenKey);
 
@@ -748,10 +765,32 @@
       });
     }
 
-    // This function packages the fetched Patient and summary resources into an IPS document;
-    // the student should see the same restored data included in the encrypted health link.
-    function ipsBundle(data) {
-      var resources = [data.patient].concat(data.problems, data.allergies, data.medications, data.immunizations, data.results);
+    // This function reads the requested checkbox choices and adds only selected FHIR resources to the IPS document;
+    // the student should see patient identity plus only the chosen results and chart sections in the shared link.
+    function ipsBundle(data, selection) {
+      var resultResources = observationsForShare(data.results, selection);
+      var resources = [data.patient];
+      var sections = [];
+      if (selection.problems) {
+        resources = resources.concat(data.problems);
+        sections.push(section("Problems", "11450-4", data.problems));
+      }
+      if (selection.allergies) {
+        resources = resources.concat(data.allergies);
+        sections.push(section("Allergies and intolerances", "48765-2", data.allergies));
+      }
+      if (selection.medications) {
+        resources = resources.concat(data.medications);
+        sections.push(section("Medications", "10160-0", data.medications));
+      }
+      if (selection.immunizations) {
+        resources = resources.concat(data.immunizations);
+        sections.push(section("Immunizations", "11369-6", data.immunizations));
+      }
+      if (selection.height || selection.bloodPressure || selection.hdl || selection.ldl) {
+        resources = resources.concat(resultResources);
+        sections.push(section("Selected results", "30954-2", resultResources));
+      }
       var entries = resources.map(function (resource) { return entry(resource); });
       var composition = {
         resourceType: "Composition",
@@ -759,18 +798,27 @@
         type: loinc("60591-5", "Patient summary Document"),
         subject: { reference: "urn:uuid:" + data.patient.id },
         date: new Date().toISOString(),
-        title: "International Patient Summary",
+        title: "Selected patient summary",
         author: [{ display: "SMART Patient App" }],
-        section: [
-          section("Problems", "11450-4", data.problems),
-          section("Allergies and intolerances", "48765-2", data.allergies),
-          section("Medications", "10160-0", data.medications),
-          section("Immunizations", "11369-6", data.immunizations),
-          section("Results", "30954-2", data.results)
-        ]
+        section: sections
       };
       entries.unshift(entry(composition));
       return { resourceType: "Bundle", type: "document", timestamp: new Date().toISOString(), entry: entries };
+    }
+
+    // This function reads Observation.code and blood pressure component codes against the checked result boxes;
+    // the student should see only the requested height, pressure, HDL, and/or LDL observations in the link.
+    function observationsForShare(observations, selection) {
+      return observations.filter(function (observation) {
+        return (selection.height && observationHasCode(observation, "8302-2"))
+          || (selection.bloodPressure && (
+            observationHasCode(observation, "85354-9")
+            || observationHasCode(observation, "8480-6")
+            || observationHasCode(observation, "8462-4")
+          ))
+          || (selection.hdl && observationHasCode(observation, "2085-9"))
+          || (selection.ldl && observationHasCode(observation, "13457-7"));
+      });
     }
 
     // This function assigns an IPS fullUrl to each resource;
@@ -895,15 +943,37 @@
       return age + " years";
     }
 
+    // This function reads the share checkboxes for observations and chart sections;
+    // the student should see only the checked categories included in the secure link, with identity always included.
+    function getShareSelection() {
+      return {
+        height: document.getElementById("share-height").checked,
+        bloodPressure: document.getElementById("share-blood-pressure").checked,
+        hdl: document.getElementById("share-hdl").checked,
+        ldl: document.getElementById("share-ldl").checked,
+        problems: document.getElementById("share-problems").checked,
+        allergies: document.getElementById("share-allergies").checked,
+        medications: document.getElementById("share-medications").checked,
+        immunizations: document.getElementById("share-immunizations").checked
+      };
+    }
+
     // This function rerenders the point-in-time view when the reviewer chooses a different date range.
     document.getElementById("trend-range").addEventListener("change", function () {
       if (summary) renderObservationTrends(summary.results);
     });
 
+    // This function reads the patient's checkbox selections before sharing;
+    // the student should see a link generated with only the checked categories and always-included identity.
     document.getElementById("share").addEventListener("click", function () {
       if (!summary) return;
+      var selection = getShareSelection();
+      document.getElementById("share-link").hidden = true;
+      document.getElementById("share-link").removeAttribute("href");
+      document.getElementById("qr-figure").hidden = true;
+      document.getElementById("qr").textContent = "";
       document.getElementById("share").disabled = true;
-      createHealthLink(summary).catch(function (error) {
+      createHealthLink(summary, selection).catch(function (error) {
         document.getElementById("share-status").textContent = "Could not create the health link. Please try again.";
         document.getElementById("share").disabled = false;
       });
