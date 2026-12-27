@@ -26,6 +26,11 @@
     .patient-search-form button { min-height: 2.5rem; padding: .45rem .75rem; border: 0; border-radius: .45rem; background: #075a9c; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
     .patient-search-form button:disabled { background: #526777; cursor: wait; }
     .patient-search-form input:focus-visible, .patient-search-form button:focus-visible, .patient-result-button:focus-visible { outline: 3px solid #136fba; outline-offset: 2px; }
+    .sidebar-glance h2 { margin-bottom: .8rem; }
+    .sidebar-glance-list { display: grid; gap: .75rem; margin: 0; }
+    .sidebar-glance-list > div { min-width: 0; }
+    .sidebar-allergy-list { max-height: 11rem; overflow-y: auto; margin: .25rem 0 0; padding-left: 1.15rem; }
+    .sidebar-allergy-list li + li { margin-top: .35rem; }
     .patient-search-results { max-height: 15rem; overflow-y: auto; margin: .75rem 0 0; padding: 0; list-style: none; }
     .patient-search-results li + li { margin-top: .4rem; }
     .patient-result-button { width: 100%; padding: .6rem .7rem; border: 1px solid #d5dee7; border-radius: .45rem; background: #fbfcfd; color: inherit; text-align: left; font: inherit; cursor: pointer; }
@@ -181,6 +186,14 @@
           <div><dt>Age</dt><dd id="patient-age">Not available in this record</dd></div>
         </dl>
         </section>
+        <section class="card sidebar-glance" aria-labelledby="sidebar-glance-heading">
+          <h2 id="sidebar-glance-heading">At a Glance</h2>
+          <dl class="sidebar-glance-list">
+            <div><dt>Height</dt><dd id="sidebar-height">Not available in this record</dd></div>
+            <div><dt>Body weight</dt><dd id="sidebar-weight">Not available in this record</dd></div>
+            <div><dt>Allergies</dt><dd><ul id="sidebar-allergies" class="sidebar-allergy-list"></ul></dd></div>
+          </dl>
+        </section>
       </aside>
       <div class="record-main">
       <nav class="section-nav" aria-label="Overview sections">
@@ -216,6 +229,7 @@
         <p id="observation-error" class="notice error" role="alert" hidden>Could not load the selected patient’s chart data. Relaunch from the patient chart and try again.</p>
         <dl id="results" class="results" hidden>
           <div class="result"><dt>Height</dt><dd id="height-value">Not available in this record</dd></div>
+          <div class="result"><dt>Body weight</dt><dd id="weight-value">Not available in this record</dd></div>
           <div class="result"><dt>Blood pressure</dt><dd id="blood-pressure-value">Not available in this record</dd></div>
           <div class="result"><dt>HDL</dt><dd id="hdl-value">Not available in this record</dd></div>
           <div class="result"><dt>LDL</dt><dd id="ldl-value">Not available in this record</dd></div>
@@ -260,6 +274,7 @@
         <fieldset class="share-options">
           <legend>Include in this link</legend>
           <label><input type="checkbox" id="share-height"> Height results</label>
+          <label><input type="checkbox" id="share-weight"> Body weight results</label>
           <label><input type="checkbox" id="share-blood-pressure"> Blood pressure results</label>
           <label><input type="checkbox" id="share-hdl"> HDL results</label>
           <label><input type="checkbox" id="share-ldl"> LDL results</label>
@@ -326,6 +341,7 @@
           results: rows[4]
         };
         displayObservations(summary.results);
+        displaySidebarSnapshot(summary.results, summary.allergies);
         fillList("observation-history", summary.results, formatObservationLine);
         document.getElementById("history-details").hidden = summary.results.length === 0;
         var currentConditions = summary.problems.filter(function (item) { return conditionGroup(item) === "current"; });
@@ -373,10 +389,10 @@
       document.getElementById("patient-gender").textContent = "Not available in this record";
       document.getElementById("patient-birth-date").textContent = "Not available in this record";
       document.getElementById("patient-age").textContent = "Not available in this record";
-      ["current-problems", "past-problems", "unclassified-problems", "allergies", "immunizations", "medication-records"].forEach(function (id) {
+      ["current-problems", "past-problems", "unclassified-problems", "allergies", "immunizations", "medication-records", "sidebar-allergies"].forEach(function (id) {
         document.getElementById(id).textContent = "";
       });
-      ["height-value", "blood-pressure-value", "hdl-value", "ldl-value"].forEach(function (id) {
+      ["height-value", "weight-value", "blood-pressure-value", "hdl-value", "ldl-value", "sidebar-height", "sidebar-weight"].forEach(function (id) {
         document.getElementById(id).textContent = "Not available in this record";
       });
       document.getElementById("share").disabled = true;
@@ -514,6 +530,7 @@
       var cutoff = days ? Date.now() - days * 24 * 60 * 60 * 1000 : null;
       var definitions = [
         { title: "Height", code: "8302-2" },
+        { title: "Body weight", code: "29463-7" },
         { title: "HDL", code: "2085-9" },
         { title: "LDL", code: "13457-7" }
       ];
@@ -939,6 +956,7 @@
     function formatObservationLine(observation) {
       var labels = {
         "8302-2": "Height",
+        "29463-7": "Body weight",
         "85354-9": "Blood pressure",
         "8480-6": "Systolic blood pressure",
         "8462-4": "Diastolic blood pressure",
@@ -1074,10 +1092,20 @@
       document.getElementById("patient-age").textContent = calculateAge(patient.birthDate);
     }
 
+    // This function reads the latest height and body-weight Observations and allergy records;
+    // the student should see a compact quick view of those details in the sticky patient sidebar.
+    function displaySidebarSnapshot(observations, allergies) {
+      var height = latestObservation(observations.filter(function (item) { return observationHasCode(item, "8302-2"); }));
+      var weight = latestObservation(observations.filter(function (item) { return observationHasCode(item, "29463-7"); }));
+      setResult("sidebar-height", height ? quantityText(height.valueQuantity) : "Not available in this record", height && observationDate(height));
+      setResult("sidebar-weight", weight ? quantityText(weight.valueQuantity) : "Not available in this record", weight && observationDate(weight));
+      fillList("sidebar-allergies", allergies, function (item) { return summaryLine(item, "allergy"); }, "No allergy information available in this record.");
+    }
+
     // This function requests the requested LOINC Observation codes using the authorized patient ID
     // and reads Bundle entries; the student should see only matching results for that patient.
     async function requestObservations(client, patientId) {
-      var codes = ["8302-2", "85354-9", "8480-6", "8462-4", "2085-9", "13457-7"];
+      var codes = ["8302-2", "29463-7", "85354-9", "8480-6", "8462-4", "2085-9", "13457-7"];
       var requests = codes.map(function (code) {
         return requestResourceHistory(client, "Observation?patient=" + encodeURIComponent(patientId)
           + "&code=" + encodeURIComponent(code) + "&_sort=-date&_count=100");
@@ -1095,9 +1123,9 @@
     }
 
     // This function reads Observation.code, effectiveDateTime or issued, valueQuantity, and blood pressure components;
-    // the student should see four labeled rows with values and dates, or a clear empty state.
+    // the student should see five labeled result rows with values and dates, or a clear empty state.
     function displayObservations(observations) {
-      var relevantCodes = ["8302-2", "85354-9", "8480-6", "8462-4", "2085-9", "13457-7"];
+      var relevantCodes = ["8302-2", "29463-7", "85354-9", "8480-6", "8462-4", "2085-9", "13457-7"];
       var relevant = observations.filter(function (item) {
         return relevantCodes.some(function (code) { return observationHasCode(item, code); });
       });
@@ -1108,6 +1136,7 @@
       }
 
       var height = latestObservation(observations.filter(function (item) { return observationHasCode(item, "8302-2"); }));
+      var weight = latestObservation(observations.filter(function (item) { return observationHasCode(item, "29463-7"); }));
       var hdl = latestObservation(observations.filter(function (item) { return observationHasCode(item, "2085-9"); }));
       var ldl = latestObservation(observations.filter(function (item) { return observationHasCode(item, "13457-7"); }));
       var panel = latestObservation(observations.filter(function (item) { return observationHasCode(item, "85354-9"); }));
@@ -1121,6 +1150,7 @@
       if (!diastolic || !diastolic.valueQuantity) diastolic = separateDiastolic;
 
       setResult("height-value", height ? quantityText(height.valueQuantity) : "Not available in this record", height && observationDate(height));
+      setResult("weight-value", weight ? quantityText(weight.valueQuantity) : "Not available in this record", weight && observationDate(weight));
       var pressure = systolic || diastolic
         ? quantityText(systolic && systolic.valueQuantity) + " / " + quantityText(diastolic && diastolic.valueQuantity)
         : "Not available in this record";
@@ -1215,7 +1245,7 @@
         resources = resources.concat(data.immunizations);
         sections.push(section("Immunizations", "11369-6", data.immunizations));
       }
-      if (selection.height || selection.bloodPressure || selection.hdl || selection.ldl) {
+      if (selection.height || selection.weight || selection.bloodPressure || selection.hdl || selection.ldl) {
         resources = resources.concat(resultResources);
         sections.push(section("Selected results", "30954-2", resultResources));
       }
@@ -1257,6 +1287,7 @@
     function observationsForShare(observations, selection) {
       return observations.filter(function (observation) {
         return (selection.height && observationHasCode(observation, "8302-2"))
+          || (selection.weight && observationHasCode(observation, "29463-7"))
           || (selection.bloodPressure && (
             observationHasCode(observation, "85354-9")
             || observationHasCode(observation, "8480-6")
@@ -1394,6 +1425,7 @@
     function getShareSelection() {
       return {
         height: document.getElementById("share-height").checked,
+        weight: document.getElementById("share-weight").checked,
         bloodPressure: document.getElementById("share-blood-pressure").checked,
         hdl: document.getElementById("share-hdl").checked,
         ldl: document.getElementById("share-ldl").checked,
