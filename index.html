@@ -58,11 +58,14 @@
     .trend-table th, .trend-table td { padding: .5rem .4rem; border-top: 1px solid #d8e0e7; text-align: left; }
     .context-heading { margin: 1.4rem 0 .75rem; font-size: 1.3rem; }
     .conditions-card h2 { margin-bottom: .8rem; }
-    .condition-status-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .9rem; }
+    .condition-status-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.25fr) minmax(10rem, .7fr); gap: .9rem; }
     .condition-group { min-width: 0; padding: 1rem; border: 1px solid #dbe3ea; border-radius: .65rem; background: #fbfcfd; }
     .condition-group h3 { margin: 0 0 .45rem; font-size: 1.05rem; }
     .condition-group ul { margin: 0; padding-left: 1.2rem; }
-    .condition-group li + li { margin-top: .45rem; }
+    .condition-group li + li { margin-top: .55rem; }
+    .condition-group-unavailable { padding: .8rem; }
+    .condition-group-unavailable li { font-size: .92rem; }
+    .condition-date { display: block; margin-top: .1rem; color: #465563; font-size: .88rem; font-weight: 450; }
     .summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .9rem; }
     .summary-card { margin: 0; }
     .summary-card h3 { margin-bottom: .55rem; font-size: 1.05rem; }
@@ -143,7 +146,7 @@
             <h3>Past conditions</h3>
             <ul id="past-problems"></ul>
           </div>
-          <div class="condition-group">
+          <div class="condition-group condition-group-unavailable">
             <h3>Status not available</h3>
             <ul id="unclassified-problems"></ul>
           </div>
@@ -271,9 +274,9 @@
         var currentConditions = summary.problems.filter(function (item) { return conditionGroup(item) === "current"; });
         var pastConditions = summary.problems.filter(function (item) { return conditionGroup(item) === "past"; });
         var unclassifiedConditions = summary.problems.filter(function (item) { return conditionGroup(item) === "unavailable"; });
-        fillList("current-problems", currentConditions, function (item) { return summaryLine(item, "problem"); }, "No current conditions identified from the available status values.");
-        fillList("past-problems", pastConditions, function (item) { return summaryLine(item, "problem"); }, "No past conditions identified from the available status values.");
-        fillList("unclassified-problems", unclassifiedConditions, function (item) { return summaryLine(item, "problem"); }, "Condition status not available in this record.");
+        fillConditionList("current-problems", currentConditions, "No current conditions identified from the available status values.");
+        fillConditionList("past-problems", pastConditions, "No past conditions identified from the available status values.");
+        fillConditionList("unclassified-problems", unclassifiedConditions, "Condition status not available in this record.");
         fillList("allergies", summary.allergies, function (item) { return summaryLine(item, "allergy"); }, "No allergy information available in this record.");
         fillList("medications", summary.medications, function (item) { return summaryLine(item, "medication"); }, "No medication information available in this record.");
         fillList("immunizations", summary.immunizations, function (item) { return summaryLine(item, "immunization"); }, "No immunization information available in this record.");
@@ -631,6 +634,37 @@
       if (codes.some(function (code) { return ["active", "recurrence", "relapse"].includes(code); })) return "current";
       if (codes.some(function (code) { return ["inactive", "remission", "resolved"].includes(code); })) return "past";
       return "unavailable";
+    }
+
+    // This function reads each Condition's name and onset/recorded date and builds safe text elements;
+    // the student should see a bold condition name with its date on a separate line.
+    function fillConditionList(id, conditions, emptyMessage) {
+      var list = document.getElementById(id);
+      list.textContent = "";
+      if (!conditions.length) {
+        var empty = document.createElement("li");
+        empty.textContent = emptyMessage;
+        list.appendChild(empty);
+        return;
+      }
+      conditions.forEach(function (condition) {
+        var row = document.createElement("li");
+        var name = document.createElement("strong");
+        name.textContent = conditionDisplayName(condition) || "Condition description not available in this record";
+        row.appendChild(name);
+        var date = summaryResourceDate(condition, "problem");
+        var dateLine = document.createElement("span");
+        dateLine.className = "condition-date";
+        dateLine.textContent = "Date: " + (date ? formatObservationDate(date) : "Not available in this record");
+        row.appendChild(dateLine);
+        list.appendChild(row);
+      });
+    }
+
+    // This function reads Condition.code and removes a redundant trailing disorder label;
+    // the student should see the condition name without repeated classification text.
+    function conditionDisplayName(condition) {
+      return codeText(condition && condition.code).replace(/\s*\(disorder\)\s*$/i, "").trim();
     }
 
     // This function reads a resource's label, value, and available date fields;
