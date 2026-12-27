@@ -35,13 +35,13 @@ A successful launch shows the selected patient's identity, recent results, measu
 - **Chart context** shows recorded problems, allergies, medications, and immunizations.
 - **Prescription record timeline** shows MedicationRequest records and statuses. These are prescription records; they do not confirm what the patient currently takes.
 - **Create secure link** encrypts a patient summary and makes a QR code. Open the secure link or scan the QR code to view it.
-- Use **Choose another patient** to open a dropdown of the provider's available records and switch charts without signing out or relaunching. Chart access depends on the sandbox granting the provider-level read scopes. Use the section links near the patient banner to jump through the overview.
+- Use **Sign out and choose another patient** to return to the SMART sandbox and select a provider and patient again. Use the section links near the patient banner to jump through the overview.
 
 ## Sandbox and access settings
 
 The app uses the [SMART Health IT R4 sandbox](https://launch.smarthealthit.org/), which supplies synthetic records. The issuer is set in `launch.html` to the SMART Health IT R4 sandbox. The standalone provider launch presents the provider and patient choices in the sandbox; the app does not contain a hard-coded patient ID.
 
-The app includes fhirclient 3.0.1 from jsDelivr. In `launch.html`, `FHIR.oauth2.authorize()` starts the SMART authorization-code flow. The launcher provides the FHIR server issuer (`iss`) and an opaque `launch` value. The library discovers the server's authorization configuration and handles the return to `index.html`. There, `FHIR.oauth2.ready()` prepares the authorized client for FHIR requests.
+The app includes fhirclient 3.0.1 from jsDelivr. In `launch.html`, `FHIR.oauth2.authorize()` starts the SMART authorization-code flow. `launch.html` sets `iss` to the SMART Health IT R4 sandbox and calls `FHIR.oauth2.authorize()` with the standalone provider and patient scopes. The sandbox displays provider selection, patient selection, and its authorization screen, then returns the browser to `index.html`. There, `FHIR.oauth2.ready()` prepares the authorized client for FHIR requests.
 
 The public client ID is `my_web_app`. It identifies the app to the sandbox; it is not a client secret or access token. There is no client secret in this static app. The redirect URI is `index.html`, resolved relative to the launch page.
 
