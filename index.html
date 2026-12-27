@@ -66,7 +66,18 @@
     .condition-group-unavailable { padding: .8rem; }
     .condition-group-unavailable li { font-size: .92rem; }
     .condition-date { display: block; margin-top: .1rem; color: #465563; font-size: .88rem; font-weight: 450; }
-    .summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .9rem; }
+    .summary-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; }
+    .medication-records { margin: 0; padding: 0; list-style: none; }
+    .medication-record { display: flex; align-items: flex-start; gap: .8rem; padding: .85rem 0; }
+    .medication-record + .medication-record { border-top: 1px solid #d8e0e7; }
+    .medication-status-icon { display: grid; flex: 0 0 2.1rem; width: 2.1rem; height: 2.1rem; place-items: center; border: 1px solid currentColor; border-radius: 50%; font-size: 1.05rem; font-weight: 800; }
+    .status-active { color: #17633a; background: #eaf5ee; }
+    .status-on-hold, .status-draft, .status-unknown { color: #495969; background: #f1f4f6; }
+    .status-cancelled, .status-stopped, .status-error { color: #792f2f; background: #f9eeee; }
+    .status-completed { color: #175b82; background: #eaf3f8; }
+    .medication-record-details { display: grid; gap: .2rem; min-width: 0; }
+    .medication-record-name { font-weight: 750; }
+    .medication-record-meta { color: #465563; font-size: .9rem; }
     .summary-card { margin: 0; }
     .summary-card h3 { margin-bottom: .55rem; font-size: 1.05rem; }
     .summary-card ul { margin: 0; padding-left: 1.2rem; }
@@ -132,7 +143,7 @@
         <a href="#results-heading">Recent results</a>
         <a href="#trends-heading">Measurements over time</a>
         <a href="#context-heading">Chart context</a>
-        <a href="#medication-history-heading">Prescription timeline</a>
+        <a href="#medications-heading">Medication records</a>
         <a href="#share-heading">Share</a>
       </nav>
       <section class="card conditions-card" aria-labelledby="conditions-heading">
@@ -189,18 +200,14 @@
           <ul id="allergies"></ul>
         </article>
         <article class="card summary-card">
-          <h3>Recorded medications</h3>
-          <ul id="medications"></ul>
-        </article>
-        <article class="card summary-card">
           <h3>Immunizations</h3>
           <ul id="immunizations"></ul>
         </article>
       </section>
-      <section class="card" aria-labelledby="medication-history-heading">
-        <h2 id="medication-history-heading">Prescription record timeline</h2>
-        <p class="muted">MedicationRequest records show prescriptions in the chart. They do not confirm that the patient currently takes a medication.</p>
-        <ol id="medication-timeline" class="timeline"></ol>
+      <section class="card" aria-labelledby="medications-heading">
+        <h2 id="medications-heading">Medication records</h2>
+        <p class="muted">MedicationRequest records show prescriptions in the chart. Their status does not confirm that the patient currently takes a medication.</p>
+        <ul id="medication-records" class="medication-records"></ul>
       </section>
       <section class="card" aria-labelledby="share-heading">
         <h2 id="share-heading">SMART Health Link</h2>
@@ -278,10 +285,10 @@
         fillConditionList("past-problems", pastConditions, "No past conditions identified from the available status values.");
         fillConditionList("unclassified-problems", unclassifiedConditions, "Condition status not available in this record.");
         fillList("allergies", summary.allergies, function (item) { return summaryLine(item, "allergy"); }, "No allergy information available in this record.");
-        fillList("medications", summary.medications, function (item) { return summaryLine(item, "medication"); }, "No medication information available in this record.");
+        renderMedicationRecords(summary.medications);
         fillList("immunizations", summary.immunizations, function (item) { return summaryLine(item, "immunization"); }, "No immunization information available in this record.");
         renderObservationTrends(summary.results);
-        renderMedicationTimeline(summary.medications);
+
         document.getElementById("share").disabled = false;
         document.getElementById("share-status").textContent = "Your patient summary is ready to share.";
       } catch (error) {
@@ -302,7 +309,7 @@
       document.getElementById("history-details").hidden = true;
       document.getElementById("observation-history").textContent = "";
       document.getElementById("trend-charts").textContent = "";
-      ["current-problems", "past-problems", "unclassified-problems", "allergies", "medications", "immunizations", "medication-timeline"].forEach(function (id) {
+      ["current-problems", "past-problems", "unclassified-problems", "allergies", "immunizations", "medication-records"].forEach(function (id) {
         document.getElementById(id).textContent = "";
       });
       ["height-value", "blood-pressure-value", "hdl-value", "ldl-value"].forEach(function (id) {
@@ -640,25 +647,62 @@
     }
 
     // This function reads MedicationRequest.authoredOn, medication name, and status;
-    // the student should see prescription records in date order without implying that a medicine was taken.
-    function renderMedicationTimeline(items) {
-      var timeline = document.getElementById("medication-timeline");
-      timeline.textContent = "";
+    // the student should see each prescription record with a left-side status icon, text label, and date.
+    function renderMedicationRecords(items) {
+      var list = document.getElementById("medication-records");
+      list.textContent = "";
       var dated = items.slice().sort(function (a, b) {
         return new Date(b.authoredOn || 0).getTime() - new Date(a.authoredOn || 0).getTime();
       });
       if (!dated.length) {
         var empty = document.createElement("li");
-        empty.textContent = "No prescription records returned.";
-        timeline.appendChild(empty);
+        empty.textContent = "No medication records available in this chart.";
+        list.appendChild(empty);
         return;
       }
       dated.forEach(function (item) {
+        var status = medicationStatusPresentation(item.status);
         var row = document.createElement("li");
-        var date = item.authoredOn ? formatObservationDate(item.authoredOn) : "Date not available";
-        row.textContent = date + " — " + medicationName(item) + " — record status: " + (item.status || "status not available in this record");
-        timeline.appendChild(row);
+        row.className = "medication-record";
+        var icon = document.createElement("span");
+        icon.className = "medication-status-icon " + status.className;
+        icon.setAttribute("aria-hidden", "true");
+        icon.textContent = status.icon;
+        row.appendChild(icon);
+
+        var details = document.createElement("div");
+        details.className = "medication-record-details";
+        var name = document.createElement("strong");
+        name.className = "medication-record-name";
+        name.textContent = medicationName(item);
+        details.appendChild(name);
+        var date = document.createElement("span");
+        date.className = "medication-record-meta";
+        date.textContent = "Date: " + (item.authoredOn ? formatObservationDate(item.authoredOn) : "Not available in this record");
+        details.appendChild(date);
+        var statusText = document.createElement("span");
+        statusText.className = "medication-record-meta";
+        statusText.textContent = "Record status: " + status.label;
+        details.appendChild(statusText);
+        row.appendChild(details);
+        list.appendChild(row);
       });
+    }
+
+    // This function maps MedicationRequest.status to a visible icon and plain-language label;
+    // the student should see the status meaning in text as well as by its icon.
+    function medicationStatusPresentation(status) {
+      var map = {
+        active: { icon: "●", label: "Active prescription record", className: "status-active" },
+        "on-hold": { icon: "Ⅱ", label: "On hold", className: "status-on-hold" },
+        cancelled: { icon: "×", label: "Cancelled", className: "status-cancelled" },
+        completed: { icon: "✓", label: "Completed", className: "status-completed" },
+        "entered-in-error": { icon: "!", label: "Entered in error", className: "status-error" },
+        stopped: { icon: "■", label: "Stopped", className: "status-stopped" },
+        draft: { icon: "◷", label: "Draft", className: "status-draft" },
+        unknown: { icon: "?", label: "Status not available", className: "status-unknown" }
+      };
+      return map[status] || map.unknown;
     }
 
     // This function reads Observation.code, component.valueQuantity, valueQuantity, valueString, and result dates;
