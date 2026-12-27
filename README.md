@@ -26,7 +26,7 @@ The published app launch page is:
 5. Review and approve the app's read-access request.
 6. Confirm that the patient name in the overview matches the patient you selected.
 
-A successful launch shows the selected patient's identity, recent results, measurement charts and tables, chart context, and prescription record timeline. To switch patients, use **Sign out and choose another patient**; the sandbox will show the provider and patient choices again.
+A successful launch shows the selected patient's identity, recent results, measurement charts and tables, chart context, and prescription record timeline. To switch patients, use **Sign out and choose another patient**; the sandbox will show the provider and patient choices again. There is also the option to find a patient file by searching for their name using the search box in the top left corner.
 
 ## Use the overview
 
