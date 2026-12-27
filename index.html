@@ -361,20 +361,101 @@
       var cutoff = days ? Date.now() - days * 24 * 60 * 60 * 1000 : null;
       var definitions = [
         { title: "Height", code: "8302-2" },
-        { title: "Systolic blood pressure", code: "8480-6", panelCode: "85354-9" },
-        { title: "Diastolic blood pressure", code: "8462-4", panelCode: "85354-9" },
         { title: "HDL", code: "2085-9" },
         { title: "LDL", code: "13457-7" }
       ];
       var holder = document.getElementById("trend-charts");
       holder.textContent = "";
+      var pressurePoints = bloodPressureTrendPoints(observations);
+      if (cutoff) {
+        pressurePoints = pressurePoints.filter(function (point) { return new Date(point.date).getTime() >= cutoff; });
+      }
+      renderBloodPressureTrendCard(holder, pressurePoints);
       definitions.forEach(function (definition, index) {
         var points = trendPoints(observations, definition);
         if (cutoff) {
           points = points.filter(function (point) { return new Date(point.date).getTime() >= cutoff; });
         }
-        renderTrendCard(holder, definition.title, points, index);
+        renderTrendCard(holder, definition.title, points, index + 1);
       });
+    }
+
+    // This function combines panel components and separate systolic/diastolic Observations by calendar date;
+    // the student should see paired blood pressure readings instead of separate measurement cards.
+    function bloodPressureTrendPoints(observations) {
+      var byDate = Object.create(null);
+      observations.forEach(function (observation) {
+        var date = observationDate(observation);
+        if (!date) return;
+        var day = date.slice(0, 10);
+        var hasPanel = observationHasCode(observation, "85354-9");
+        var hasSystolic = observationHasCode(observation, "8480-6");
+        var hasDiastolic = observationHasCode(observation, "8462-4");
+        if (!hasPanel && !hasSystolic && !hasDiastolic) return;
+
+        var point = byDate[day] || (byDate[day] = { date: date, systolic: null, diastolic: null });
+        if (date > point.date) point.date = date;
+        if (hasPanel) {
+          var systolicComponent = findComponent(observation, "8480-6");
+          var diastolicComponent = findComponent(observation, "8462-4");
+          if (!point.systolic && systolicComponent) point.systolic = systolicComponent.valueQuantity;
+          if (!point.diastolic && diastolicComponent) point.diastolic = diastolicComponent.valueQuantity;
+        }
+        if (hasSystolic && !point.systolic) point.systolic = observation.valueQuantity;
+        if (hasDiastolic && !point.diastolic) point.diastolic = observation.valueQuantity;
+      });
+      return Object.keys(byDate).map(function (day) { return byDate[day]; })
+        .sort(function (a, b) { return new Date(a.date).getTime() - new Date(b.date).getTime(); });
+    }
+
+    // This function displays dated systolic/diastolic pairs in one blood pressure card;
+    // the student should see each reading as systolic / diastolic with its date.
+    function renderBloodPressureTrendCard(holder, points) {
+      var card = document.createElement("article");
+      card.className = "trend-card";
+      var heading = document.createElement("h3");
+      heading.textContent = "Blood pressure";
+      card.appendChild(heading);
+      var explanation = document.createElement("p");
+      explanation.textContent = "Readings are shown as systolic / diastolic.";
+      card.appendChild(explanation);
+      if (!points.length) {
+        var empty = document.createElement("p");
+        empty.textContent = "No dated blood pressure measurements were found for this time range.";
+        card.appendChild(empty);
+        holder.appendChild(card);
+        return;
+      }
+
+      var wrap = document.createElement("div");
+      wrap.className = "trend-table-wrap";
+      var table = document.createElement("table");
+      table.className = "trend-table";
+      var head = document.createElement("thead");
+      var headerRow = document.createElement("tr");
+      ["Date", "Systolic / diastolic"].forEach(function (label) {
+        var cell = document.createElement("th");
+        cell.scope = "col";
+        cell.textContent = label;
+        headerRow.appendChild(cell);
+      });
+      head.appendChild(headerRow);
+      table.appendChild(head);
+      var body = document.createElement("tbody");
+      points.forEach(function (point) {
+        var row = document.createElement("tr");
+        var dateCell = document.createElement("td");
+        dateCell.textContent = formatObservationDate(point.date);
+        row.appendChild(dateCell);
+        var valueCell = document.createElement("td");
+        valueCell.textContent = quantityText(point.systolic) + " / " + quantityText(point.diastolic);
+        row.appendChild(valueCell);
+        body.appendChild(row);
+      });
+      table.appendChild(body);
+      wrap.appendChild(table);
+      card.appendChild(wrap);
+      holder.appendChild(card);
     }
 
     // This function reads Observation.code, component.code, effectiveDateTime or issued, and valueQuantity;
