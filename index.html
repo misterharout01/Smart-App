@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Pre-visit overview | SMART Patient App</title>
+  <title>Pre-Visit Overview | SMART Patient App</title>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <style>
@@ -134,12 +134,12 @@
   <main>
     <header class="page-header">
       <p class="eyebrow">SMART on FHIR · Provider view</p>
-      <h1>Pre-visit overview</h1>
+      <h1>Pre-Visit Overview</h1>
       <p class="muted">A concise, read-only view of recorded patient information before the appointment.</p>
     </header>
 
     <section id="signed-out" aria-labelledby="welcome-heading">
-      <h2 id="welcome-heading">Sign in and choose a patient</h2>
+      <h2 id="welcome-heading">Sign In and Choose a Patient</h2>
       <p>The SMART sandbox will first ask you to choose a synthetic provider, then a patient, and then approve the app’s requested read access.</p>
       <ul>
         <li><a href="./launch.html">Continue to SMART sign-in</a></li>
@@ -172,21 +172,21 @@
         <h2 id="conditions-heading">Conditions</h2>
         <div class="condition-status-grid">
           <div class="condition-group">
-            <h3>Current conditions</h3>
+            <h3>Current Conditions</h3>
             <ul id="current-problems"></ul>
           </div>
           <div class="condition-group">
-            <h3>Past conditions</h3>
+            <h3>Past Conditions</h3>
             <ul id="past-problems"></ul>
           </div>
           <div class="condition-group condition-group-unavailable">
-            <h3>Status not available</h3>
+            <h3>Status Not Available</h3>
             <ul id="unclassified-problems"></ul>
           </div>
         </div>
       </section>
       <section class="card" aria-labelledby="results-heading">
-        <h2 id="results-heading">Recent results</h2>
+        <h2 id="results-heading">Recent Results</h2>
         <p class="muted">Latest recorded values for the selected patient.</p>
         <p id="loading" class="notice" role="status" aria-live="polite">Loading recorded measurements…</p>
         <p id="empty-state" class="notice" hidden>No matching observations were returned for the selected patient.</p>
@@ -203,7 +203,7 @@
         </details>
       </section>
       <section class="card" aria-labelledby="trends-heading">
-        <h2 id="trends-heading">Measurements over time</h2>
+        <h2 id="trends-heading">Measurements Over Time</h2>
         <p class="muted">Recorded measurements are shown by date and unit. Charts describe the values in the chart; they do not interpret clinical meaning.</p>
         <div class="range-control">
           <label for="trend-range">Time range</label>
@@ -215,7 +215,7 @@
         </div>
         <div id="trend-charts" class="trend-grid" aria-live="polite"></div>
       </section>
-      <h2 id="context-heading" class="context-heading">Chart context</h2>
+      <h2 id="context-heading" class="context-heading">Chart Context</h2>
       <section class="summary-grid" aria-labelledby="context-heading">
         <article class="card summary-card">
           <h3>Allergies</h3>
@@ -227,7 +227,7 @@
         </article>
       </section>
       <section class="card" aria-labelledby="medications-heading">
-        <h2 id="medications-heading">Medication records</h2>
+        <h2 id="medications-heading">Medication Records</h2>
         <p class="muted">MedicationRequest records show prescriptions in the chart. Their status does not confirm that the patient currently takes a medication.</p>
         <ul id="medication-records" class="medication-records"></ul>
       </section>
