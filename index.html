@@ -79,6 +79,13 @@
     .medication-record-details { display: grid; gap: .2rem; min-width: 0; }
     .medication-record-name { font-weight: 750; }
     .medication-record-meta { color: #465563; font-size: .9rem; }
+    .immunization-list { margin: 0; padding: 0; list-style: none; }
+    .immunization-item { padding: .8rem 0; }
+    .immunization-item + .immunization-item { border-top: 1px solid #d8e0e7; }
+    .immunization-name { font-weight: 750; }
+    .immunization-dose-date { display: block; margin-top: .2rem; color: #465563; font-size: .9rem; }
+    .immunization-history { margin-top: .45rem; }
+    .immunization-history summary { color: #075a9c; font-weight: 650; cursor: pointer; }
     .summary-card { margin: 0; }
     .summary-card h3 { margin-bottom: .55rem; font-size: 1.05rem; }
     .summary-card ul { margin: 0; padding-left: 1.2rem; }
@@ -202,7 +209,7 @@
         </article>
         <article class="card summary-card">
           <h3>Immunizations</h3>
-          <ul id="immunizations"></ul>
+          <ul id="immunizations" class="immunization-list"></ul>
         </article>
       </section>
       <section class="card" aria-labelledby="medications-heading">
@@ -287,7 +294,7 @@
         fillConditionList("unclassified-problems", unclassifiedConditions, "Condition status not available in this record.");
         fillList("allergies", summary.allergies, function (item) { return summaryLine(item, "allergy"); }, "No allergy information available in this record.");
         renderMedicationRecords(summary.medications);
-        fillList("immunizations", summary.immunizations, function (item) { return summaryLine(item, "immunization"); }, "No immunization information available in this record.");
+        renderImmunizations(summary.immunizations);
         renderObservationTrends(summary.results);
 
         document.getElementById("share").disabled = false;
@@ -647,6 +654,89 @@
       card.appendChild(wrap);
     }
 
+    // This function groups immunization records by vaccine coding and sorts groups by the latest dose date;
+    // the student should see one vaccine entry with its newest dose and an expandable list of earlier dates.
+    function renderImmunizations(items) {
+      var list = document.getElementById("immunizations");
+      list.textContent = "";
+      if (!items.length) {
+        var empty = document.createElement("li");
+        empty.textContent = "No immunization information available in this record.";
+        list.appendChild(empty);
+        return;
+      }
+
+      var groupsByKey = Object.create(null);
+      items.forEach(function (item, index) {
+        var codingList = item && item.vaccineCode && Array.isArray(item.vaccineCode.coding)
+          ? item.vaccineCode.coding
+          : [];
+        var coding = codingList.find(function (entry) { return entry && entry.code; });
+        var identity = coding
+          ? (coding.system || "code") + "|" + coding.code
+          : "unmatched|" + (item.id || index);
+        if (!groupsByKey[identity]) {
+          groupsByKey[identity] = {
+            name: codeText(item.vaccineCode) || "Immunization name not available in this record",
+            records: []
+          };
+        }
+        groupsByKey[identity].records.push(item);
+      });
+
+      var groups = Object.keys(groupsByKey).map(function (key) {
+        var group = groupsByKey[key];
+        var dates = group.records
+          .filter(function (record) { return record.status !== "not-done" && record.status !== "entered-in-error"; })
+          .map(function (record) { return summaryResourceDate(record, "immunization"); })
+          .filter(Boolean);
+        var uniqueDates = Array.from(new Set(dates)).sort(function (a, b) {
+          return new Date(b).getTime() - new Date(a).getTime();
+        });
+        group.dates = uniqueDates;
+        group.latestDate = uniqueDates[0] || "";
+        return group;
+      }).sort(function (a, b) {
+        if (!a.latestDate) return b.latestDate ? 1 : 0;
+        if (!b.latestDate) return -1;
+        return new Date(b.latestDate).getTime() - new Date(a.latestDate).getTime();
+      });
+
+      groups.forEach(function (group) {
+        var row = document.createElement("li");
+        row.className = "immunization-item";
+        var name = document.createElement("strong");
+        name.className = "immunization-name";
+        name.textContent = group.name;
+        row.appendChild(name);
+
+        var latest = document.createElement("span");
+        latest.className = "immunization-dose-date";
+        latest.textContent = "Most recent dose: " + (group.latestDate
+          ? formatObservationDate(group.latestDate)
+          : "Date not available in this record");
+        row.appendChild(latest);
+
+        var earlierDates = group.dates.slice(1);
+        if (earlierDates.length) {
+          var details = document.createElement("details");
+          details.className = "immunization-history";
+          var summary = document.createElement("summary");
+          summary.textContent = "Other recorded dates (" + earlierDates.length + ")";
+          details.appendChild(summary);
+          var datesList = document.createElement("ul");
+          earlierDates.forEach(function (date) {
+            var dateItem = document.createElement("li");
+            dateItem.textContent = formatObservationDate(date);
+            datesList.appendChild(dateItem);
+          });
+          details.appendChild(datesList);
+          row.appendChild(details);
+        }
+        list.appendChild(row);
+      });
+    }
+
     // This function reads MedicationRequest.authoredOn, medication name, and status;
     // the student should see each prescription record with a left-side status icon, text label, and date.
     function renderMedicationRecords(items) {
@@ -811,7 +901,9 @@
       if (kind === "allergy") return resource.recordedDate || resource.onsetDateTime || "";
       if (kind === "medication") return resource.authoredOn || "";
       if (kind === "immunization") {
-        return typeof resource.occurrenceDateTime === "string" ? resource.occurrenceDateTime : "";
+        return typeof resource.occurrenceDateTime === "string" ? resource.occurrenceDateTime
+          : typeof resource.occurrenceString === "string" ? resource.occurrenceString
+          : "";
       }
       return "";
     }
