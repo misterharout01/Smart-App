@@ -34,7 +34,7 @@ A successful launch shows the selected patient's identity, recent results, measu
 - **Measurements over time** shows recorded values by date. Use the time-range menu to filter the chart and table. Exact values are listed beneath each chart.
 - **Chart context** shows recorded problems, allergies, medications, and immunizations.
 - **Prescription record timeline** shows MedicationRequest records and statuses. These are prescription records; they do not confirm what the patient currently takes.
-- **Create secure link** encrypts a patient summary and makes a QR code. Open the secure link or scan the QR code to view it.
+- **Create secure link** lets you check which result types and chart sections to include, then encrypts only those selections and makes a QR code. Name, gender, and birth date are always included so the shared record is identifiable.
 - Use **Sign out and choose another patient** to return to the SMART sandbox and select a provider and patient again. Use the section links near the patient banner to jump through the overview.
 
 ## Sandbox and access settings
@@ -70,7 +70,7 @@ Values are displayed with units and two decimal places. Observation timestamps a
 
 No real patient data should be entered or used with this demo. The app has no backend and does not include a client secret. SMART authorization state is handled in the browser and cleared when the record page is left or signed out.
 
-The secure-link feature encrypts the summary in the browser and uploads the encrypted file to the public SHL demo API at `api.vaxx.link`. The generated link and QR payload include the decryption key. Treat the link as sensitive: anyone who obtains it can open the shared summary. Use this feature only with synthetic sandbox data.
+The secure-link feature includes only the checked result types and chart sections. Patient identity is reduced to name, gender, and birth date; other Patient fields such as addresses, contact details, and identifiers are left out. The app encrypts the selected summary in the browser and uploads the encrypted file to the public SHL demo API at `api.vaxx.link`. The generated link and QR payload include the decryption key. Treat the link as sensitive: anyone who obtains it can open the shared summary. Use this feature only with synthetic sandbox data.
 
 ## Files
 
