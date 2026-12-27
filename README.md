@@ -60,7 +60,7 @@ The app requests read access only. Patient-context scopes limit clinical reads t
 
 ## Data shown and limitations
 
-The app reads Patient, Condition, AllergyIntolerance, MedicationRequest, Immunization, and Observation resources for the selected patient. For Observation history, it requests height (LOINC `8302-2`), blood pressure panel (`85354-9`) and systolic/diastolic components (`8480-6`, `8462-4`), HDL (`2085-9`), and LDL (`13457-7`). Searches use the selected patient ID and follow FHIR Bundle pagination. To switch patients, start a new standalone SMART sign-in. The sandbox asks for provider and patient selection before returning to the app.
+The app reads Patient, Condition, AllergyIntolerance, MedicationRequest, Immunization, and Observation resources for the selected patient. For Observation history, it requests height (LOINC `8302-2`), blood pressure panel (`85354-9`) and systolic/diastolic components (`8480-6`, `8462-4`), HDL (`2085-9`), and LDL (`13457-7`). Searches use the selected patient ID and follow FHIR Bundle pagination. To switch patients, start a new standalone SMART sign-in, or enter the new patient's name into the search box on the upper left-hand corner of the current patient profile. The sandbox asks for provider and patient selection before returning to the app.
 
 Values are displayed with units and two decimal places. Observation timestamps are formatted in the America/Chicago time zone. Charts describe recorded data; they do not label measurements healthy, risky, improving, or worsening.
 
