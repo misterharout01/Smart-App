@@ -52,14 +52,19 @@
     .identity div { min-width: 0; }
     dt { color: #40556a; font-size: .88rem; font-weight: 650; }
     dd { margin: .18rem 0 0; overflow-wrap: anywhere; font-weight: 550; }
-    .section-nav { display: flex; align-items: flex-end; gap: .25rem; overflow-x: auto; border-bottom: 1px solid #aebdca; padding: .25rem .2rem 0; margin: 1rem 0 1.25rem; }
+    .section-nav { position: sticky; top: 0; z-index: 30; display: flex; flex-wrap: wrap; align-items: flex-end; gap: .25rem; overflow: visible; border-bottom: 1px solid #aebdca; padding: .3rem .2rem 0; margin: 0 0 1.25rem; background: #f3f6fa; }
     .section-nav a { flex: 0 0 auto; padding: .55rem .8rem; border: 1px solid #cbd5df; border-bottom: 0; border-radius: .5rem .5rem 0 0; background: #e8edf1; color: #174f72; font-size: .88rem; font-weight: 700; text-decoration: none; }
     .section-nav a:hover { background: #f5f8fa; }
     .section-nav a[aria-current="location"] { position: relative; top: 1px; background: #fff; color: #17212b; }
+    #conditions-heading, #results-heading, #trends-heading, #context-heading, #medications-heading, #share-heading { scroll-margin-top: 5rem; }
     .results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; margin: 0; }
     .result { min-width: 0; padding: 1rem; border: 1px solid #dbe3ea; border-radius: .65rem; background: #fbfcfd; }
     .result dt { font-size: .92rem; }
     .result dd { margin-top: .3rem; font-size: 1.2rem; font-weight: 700; }
+    .cholesterol-values { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; margin-top: .35rem; }
+    .cholesterol-measure { min-width: 0; padding: .65rem; border: 1px solid #dbe3ea; border-radius: .45rem; background: #fff; }
+    .cholesterol-label { display: block; color: #40556a; font-size: .84rem; font-weight: 700; }
+    .cholesterol-measure > span[id] { display: block; margin-top: .2rem; font-size: 1.02rem; font-weight: 700; }
     .date { display: block; margin-top: .3rem; color: #465563; font-size: .88rem; font-weight: 450; }
     .notice { padding: .85rem 1rem; border-left: .25rem solid #526777; border-radius: .2rem; background: #f6f8fa; }
     .error { border-left-color: #a52222; color: #721b1b; }
@@ -143,7 +148,7 @@
     }
     @media (max-width: 38rem) {
       main { padding-top: 1.25rem; }
-      .identity, .results, .trend-grid, .condition-status-grid, .summary-grid, .share-options { grid-template-columns: 1fr; }
+      .identity, .results, .trend-grid, .condition-status-grid, .summary-grid, .share-options, .cholesterol-values { grid-template-columns: 1fr; }
       .section-nav { margin-top: .75rem; }
     }
   </style>
@@ -231,8 +236,19 @@
           <div class="result"><dt>Height</dt><dd id="height-value">Not available in this record</dd></div>
           <div class="result"><dt>Body weight</dt><dd id="weight-value">Not available in this record</dd></div>
           <div class="result"><dt>Blood pressure</dt><dd id="blood-pressure-value">Not available in this record</dd></div>
-          <div class="result"><dt>HDL</dt><dd id="hdl-value">Not available in this record</dd></div>
-          <div class="result"><dt>LDL</dt><dd id="ldl-value">Not available in this record</dd></div>
+          <div class="result cholesterol-result">
+            <dt>Cholesterol</dt>
+            <dd class="cholesterol-values">
+              <div class="cholesterol-measure">
+                <span class="cholesterol-label">HDL</span>
+                <span id="hdl-value">Not available in this record</span>
+              </div>
+              <div class="cholesterol-measure">
+                <span class="cholesterol-label">LDL</span>
+                <span id="ldl-value">Not available in this record</span>
+              </div>
+            </dd>
+          </div>
         </dl>
         <details id="history-details" class="history" hidden>
           <summary>View matching observation history</summary>
@@ -276,8 +292,8 @@
           <label><input type="checkbox" id="share-height"> Height results</label>
           <label><input type="checkbox" id="share-weight"> Body weight results</label>
           <label><input type="checkbox" id="share-blood-pressure"> Blood pressure results</label>
-          <label><input type="checkbox" id="share-hdl"> HDL results</label>
-          <label><input type="checkbox" id="share-ldl"> LDL results</label>
+          <label><input type="checkbox" id="share-hdl"> Cholesterol · HDL results</label>
+          <label><input type="checkbox" id="share-ldl"> Cholesterol · LDL results</label>
           <label><input type="checkbox" id="share-problems"> Problems</label>
           <label><input type="checkbox" id="share-allergies"> Allergies</label>
           <label><input type="checkbox" id="share-medications"> Medication records</label>
@@ -530,9 +546,7 @@
       var cutoff = days ? Date.now() - days * 24 * 60 * 60 * 1000 : null;
       var definitions = [
         { title: "Height", code: "8302-2" },
-        { title: "Body weight", code: "29463-7" },
-        { title: "HDL", code: "2085-9" },
-        { title: "LDL", code: "13457-7" }
+        { title: "Body weight", code: "29463-7" }
       ];
       var holder = document.getElementById("trend-charts");
       holder.textContent = "";
@@ -541,6 +555,11 @@
         pressurePoints = pressurePoints.filter(function (point) { return new Date(point.date).getTime() >= cutoff; });
       }
       renderBloodPressureTrendCard(holder, pressurePoints);
+      var cholesterolPoints = cholesterolTrendPoints(observations);
+      if (cutoff) {
+        cholesterolPoints = cholesterolPoints.filter(function (point) { return new Date(point.date).getTime() >= cutoff; });
+      }
+      renderCholesterolTrendCard(holder, cholesterolPoints);
       definitions.forEach(function (definition, index) {
         var points = trendPoints(observations, definition);
         if (cutoff) {
@@ -620,6 +639,74 @@
         var valueCell = document.createElement("td");
         valueCell.textContent = quantityText(point.systolic) + " / " + quantityText(point.diastolic);
         row.appendChild(valueCell);
+        body.appendChild(row);
+      });
+      table.appendChild(body);
+      wrap.appendChild(table);
+      card.appendChild(wrap);
+      holder.appendChild(card);
+    }
+
+    // This function groups HDL and LDL Observation values by date without merging their meanings;
+    // the student should see the two cholesterol measurements together in one section with separate columns.
+    function cholesterolTrendPoints(observations) {
+      var byDate = Object.create(null);
+      observations.forEach(function (observation) {
+        var isHdl = observationHasCode(observation, "2085-9");
+        var isLdl = observationHasCode(observation, "13457-7");
+        if (!isHdl && !isLdl) return;
+        var date = observationDate(observation);
+        if (!date) return;
+        var day = date.slice(0, 10);
+        var point = byDate[day] || (byDate[day] = { date: date, hdl: null, ldl: null });
+        if (date > point.date) point.date = date;
+        if (isHdl && !point.hdl) point.hdl = observation.valueQuantity;
+        if (isLdl && !point.ldl) point.ldl = observation.valueQuantity;
+      });
+      return Object.keys(byDate).map(function (day) { return byDate[day]; })
+        .sort(function (a, b) { return new Date(a.date).getTime() - new Date(b.date).getTime(); });
+    }
+
+    // This function shows dated HDL and LDL values together while keeping each value labeled;
+    // the student should see one Cholesterol card with separate HDL and LDL columns.
+    function renderCholesterolTrendCard(holder, points) {
+      var card = document.createElement("article");
+      card.className = "trend-card";
+      var heading = document.createElement("h3");
+      heading.textContent = "Cholesterol";
+      card.appendChild(heading);
+      var explanation = document.createElement("p");
+      explanation.textContent = "HDL and LDL are separate measurements.";
+      card.appendChild(explanation);
+      if (!points.length) {
+        var empty = document.createElement("p");
+        empty.textContent = "No dated HDL or LDL measurements were found for this time range.";
+        card.appendChild(empty);
+        holder.appendChild(card);
+        return;
+      }
+      var wrap = document.createElement("div");
+      wrap.className = "trend-table-wrap";
+      var table = document.createElement("table");
+      table.className = "trend-table";
+      var head = document.createElement("thead");
+      var headerRow = document.createElement("tr");
+      ["Date", "HDL", "LDL"].forEach(function (label) {
+        var cell = document.createElement("th");
+        cell.scope = "col";
+        cell.textContent = label;
+        headerRow.appendChild(cell);
+      });
+      head.appendChild(headerRow);
+      table.appendChild(head);
+      var body = document.createElement("tbody");
+      points.forEach(function (point) {
+        var row = document.createElement("tr");
+        [formatObservationDate(point.date), quantityText(point.hdl), quantityText(point.ldl)].forEach(function (value) {
+          var cell = document.createElement("td");
+          cell.textContent = value;
+          row.appendChild(cell);
+        });
         body.appendChild(row);
       });
       table.appendChild(body);
@@ -960,8 +1047,8 @@
         "85354-9": "Blood pressure",
         "8480-6": "Systolic blood pressure",
         "8462-4": "Diastolic blood pressure",
-        "2085-9": "HDL",
-        "13457-7": "LDL"
+        "2085-9": "Cholesterol · HDL",
+        "13457-7": "Cholesterol · LDL"
       };
       var code = observation && observation.code && Array.isArray(observation.code.coding)
         ? observation.code.coding.find(function (coding) { return coding && labels[coding.code]; })
