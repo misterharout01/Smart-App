@@ -47,9 +47,10 @@
     .identity div { min-width: 0; }
     dt { color: #40556a; font-size: .88rem; font-weight: 650; }
     dd { margin: .18rem 0 0; overflow-wrap: anywhere; font-weight: 550; }
-    .section-nav { display: flex; gap: .55rem; overflow-x: auto; padding: .25rem 0 .6rem; margin: 1rem 0 1.25rem; }
-    .section-nav a { flex: 0 0 auto; padding: .45rem .7rem; border: 1px solid #cbd5df; border-radius: 999px; background: #fff; color: #174f72; font-size: .9rem; font-weight: 650; text-decoration: none; }
-    .section-nav a:hover { background: #eaf2f7; }
+    .section-nav { display: flex; align-items: flex-end; gap: .25rem; overflow-x: auto; border-bottom: 1px solid #aebdca; padding: .25rem .2rem 0; margin: 1rem 0 1.25rem; }
+    .section-nav a { flex: 0 0 auto; padding: .55rem .8rem; border: 1px solid #cbd5df; border-bottom: 0; border-radius: .5rem .5rem 0 0; background: #e8edf1; color: #174f72; font-size: .88rem; font-weight: 700; text-decoration: none; }
+    .section-nav a:hover { background: #f5f8fa; }
+    .section-nav a[aria-current="location"] { position: relative; top: 1px; background: #fff; color: #17212b; }
     .results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; margin: 0; }
     .result { min-width: 0; padding: 1rem; border: 1px solid #dbe3ea; border-radius: .65rem; background: #fbfcfd; }
     .result dt { font-size: .92rem; }
@@ -183,12 +184,12 @@
       </aside>
       <div class="record-main">
       <nav class="section-nav" aria-label="Overview sections">
-        <a href="#conditions-heading">Conditions</a>
-        <a href="#results-heading">Recent results</a>
-        <a href="#trends-heading">Measurements over time</a>
-        <a href="#context-heading">Chart context</a>
-        <a href="#medications-heading">Medication records</a>
-        <a href="#share-heading">Share</a>
+        <a href="#conditions-heading" aria-current="location">Conditions</a>
+        <a href="#results-heading">Recent Results</a>
+        <a href="#trends-heading">Measurements Over Time</a>
+        <a href="#context-heading">Chart Context</a>
+        <a href="#medications-heading">Medication Records</a>
+        <a href="#share-heading">SMART Health Link</a>
       </nav>
       <section class="card conditions-card" aria-labelledby="conditions-heading">
         <h2 id="conditions-heading">Conditions</h2>
@@ -1404,6 +1405,17 @@
     }
 
     // This function rerenders the point-in-time view when the reviewer chooses a different date range.
+    // This function marks the selected section link while preserving normal anchor navigation;
+    // the student should see the active notebook-style tab after choosing a section.
+    document.querySelectorAll(".section-nav a").forEach(function (link) {
+      link.addEventListener("click", function () {
+        document.querySelectorAll(".section-nav a").forEach(function (tab) {
+          tab.removeAttribute("aria-current");
+        });
+        link.setAttribute("aria-current", "location");
+      });
+    });
+
     document.getElementById("trend-range").addEventListener("change", function () {
       if (summary) renderObservationTrends(summary.results);
     });
