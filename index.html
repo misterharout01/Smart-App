@@ -181,7 +181,7 @@
       </section>
       <section class="card" aria-labelledby="share-heading">
         <h2 id="share-heading">SMART Health Link</h2>
-        <p class="muted">Choose the information to include. Patient identity is always included so the recipient can tell whose record this is. Optional items start unchecked.</p>
+        <p class="muted">Name, gender, and birth date are always included. Check only the optional information you want to share; all optional items start unchecked.</p>
         <fieldset class="share-options">
           <legend>Include in this link</legend>
           <label><input type="checkbox" id="share-height"> Height results</label>
@@ -768,8 +768,9 @@
     // This function reads the requested checkbox choices and adds only selected FHIR resources to the IPS document;
     // the student should see patient identity plus only the chosen results and chart sections in the shared link.
     function ipsBundle(data, selection) {
+      var sharedPatient = patientForShare(data.patient);
       var resultResources = observationsForShare(data.results, selection);
-      var resources = [data.patient];
+      var resources = [sharedPatient];
       var sections = [];
       if (selection.problems) {
         resources = resources.concat(data.problems);
@@ -796,7 +797,7 @@
         resourceType: "Composition",
         status: "final",
         type: loinc("60591-5", "Patient summary Document"),
-        subject: { reference: "urn:uuid:" + data.patient.id },
+        subject: { reference: "urn:uuid:" + sharedPatient.id },
         date: new Date().toISOString(),
         title: "Selected patient summary",
         author: [{ display: "SMART Patient App" }],
@@ -804,6 +805,24 @@
       };
       entries.unshift(entry(composition));
       return { resourceType: "Bundle", type: "document", timestamp: new Date().toISOString(), entry: entries };
+    }
+
+    // This function reads only Patient.name, gender, and birthDate for the shared identity;
+    // the student should see those identity fields in the link without extra addresses, contacts, or identifiers.
+    function patientForShare(patient) {
+      var names = Array.isArray(patient.name) ? patient.name : [];
+      var name = names.find(function (item) { return item && item.use === "official"; })
+        || names.find(function (item) { return item; });
+      var shared = { resourceType: "Patient", id: crypto.randomUUID() };
+      if (name) {
+        shared.name = [{
+          use: name.use || "usual",
+          text: patientDisplayName(patient)
+        }];
+      }
+      if (patient.gender) shared.gender = patient.gender;
+      if (patient.birthDate) shared.birthDate = patient.birthDate;
+      return shared;
     }
 
     // This function reads Observation.code and blood pressure component codes against the checked result boxes;
