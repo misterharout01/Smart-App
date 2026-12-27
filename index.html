@@ -60,6 +60,8 @@
     .summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .9rem; }
     .summary-card { margin: 0; }
     .summary-card h3 { margin-bottom: .55rem; font-size: 1.05rem; }
+    .summary-card h4 { margin: 0 0 .35rem; font-size: .95rem; }
+    .condition-group + .condition-group { margin-top: .8rem; padding-top: .7rem; border-top: 1px solid #d8e0e7; }
     .summary-card ul { margin: 0; padding-left: 1.2rem; }
     .summary-card li + li { margin-top: .45rem; }
     .timeline { margin: 0; padding-left: 1.35rem; }
@@ -158,8 +160,19 @@
       <h2 id="context-heading" class="context-heading">Chart context</h2>
       <section class="summary-grid" aria-labelledby="context-heading">
         <article class="card summary-card">
-          <h3>Problems</h3>
-          <ul id="problems"></ul>
+          <h3>Conditions</h3>
+          <div class="condition-group">
+            <h4>Current conditions</h4>
+            <ul id="current-problems"></ul>
+          </div>
+          <div class="condition-group">
+            <h4>Past conditions</h4>
+            <ul id="past-problems"></ul>
+          </div>
+          <div class="condition-group">
+            <h4>Status not available</h4>
+            <ul id="unclassified-problems"></ul>
+          </div>
         </article>
         <article class="card summary-card">
           <h3>Allergies</h3>
@@ -248,7 +261,12 @@
         displayObservations(summary.results);
         fillList("observation-history", summary.results, formatObservationLine);
         document.getElementById("history-details").hidden = summary.results.length === 0;
-        fillList("problems", summary.problems, function (item) { return summaryLine(item, "problem"); }, "No problem information available in this record.");
+        var currentConditions = summary.problems.filter(function (item) { return conditionGroup(item) === "current"; });
+        var pastConditions = summary.problems.filter(function (item) { return conditionGroup(item) === "past"; });
+        var unclassifiedConditions = summary.problems.filter(function (item) { return conditionGroup(item) === "unavailable"; });
+        fillList("current-problems", currentConditions, function (item) { return summaryLine(item, "problem"); }, "No current conditions identified from the available status values.");
+        fillList("past-problems", pastConditions, function (item) { return summaryLine(item, "problem"); }, "No past conditions identified from the available status values.");
+        fillList("unclassified-problems", unclassifiedConditions, function (item) { return summaryLine(item, "problem"); }, "Condition status not available in this record.");
         fillList("allergies", summary.allergies, function (item) { return summaryLine(item, "allergy"); }, "No allergy information available in this record.");
         fillList("medications", summary.medications, function (item) { return summaryLine(item, "medication"); }, "No medication information available in this record.");
         fillList("immunizations", summary.immunizations, function (item) { return summaryLine(item, "immunization"); }, "No immunization information available in this record.");
@@ -274,7 +292,7 @@
       document.getElementById("history-details").hidden = true;
       document.getElementById("observation-history").textContent = "";
       document.getElementById("trend-charts").textContent = "";
-      ["problems", "allergies", "medications", "immunizations", "medication-timeline"].forEach(function (id) {
+      ["current-problems", "past-problems", "unclassified-problems", "allergies", "medications", "immunizations", "medication-timeline"].forEach(function (id) {
         document.getElementById(id).textContent = "";
       });
       ["height-value", "blood-pressure-value", "hdl-value", "ldl-value"].forEach(function (id) {
@@ -594,6 +612,18 @@
       return codeText(resource.medicationCodeableConcept)
         || (resource.medicationReference && resource.medicationReference.display)
         || "Medication";
+    }
+
+    // This function reads Condition.clinicalStatus coding to group conditions without guessing when status is missing;
+    // the student should see active/recurring conditions as current, inactive/resolved conditions as past, and unclear records separately.
+    function conditionGroup(condition) {
+      var codings = condition && condition.clinicalStatus && Array.isArray(condition.clinicalStatus.coding)
+        ? condition.clinicalStatus.coding
+        : [];
+      var codes = codings.map(function (coding) { return coding && coding.code; });
+      if (codes.some(function (code) { return ["active", "recurrence", "relapse"].includes(code); })) return "current";
+      if (codes.some(function (code) { return ["inactive", "remission", "resolved"].includes(code); })) return "past";
+      return "unavailable";
     }
 
     // This function reads a resource's label, value, and available date fields;
