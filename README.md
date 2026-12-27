@@ -1,6 +1,6 @@
 # Provider Pre-Visit Overview
 
-A static SMART on FHIR app for providers preparing for an appointment. It opens with the patient selected in the EHR or SMART App Launcher and shows recorded chart context, recent measurements, measurement history, and prescription records.
+A static SMART on FHIR app for providers preparing for an appointment. It opens after provider and patient selection in the SMART sandbox and shows recorded chart context, recent measurements, measurement history, and prescription records.
 
 The app is an overview, not clinical decision support. Confirm chart details and medication use with the patient.
 
@@ -17,20 +17,16 @@ The published app launch page is:
 
 `https://misterharout01.github.io/Smart-App/launch.html`
 
-## Launch the app with a patient
+## Launch the app
 
-Use the SMART App Launcher so the app receives an EHR launch context. Opening `index.html` or `launch.html` directly does not select a patient.
+1. Open `https://misterharout01.github.io/Smart-App/launch.html`.
+2. The app sends you to the SMART Health IT R4 sandbox.
+3. Choose a synthetic provider from the provider list.
+4. Choose a synthetic patient from the patient list.
+5. Review and approve the app's read-access request.
+6. Confirm that the patient name in the overview matches the patient you selected.
 
-1. Open the [SMART App Launcher](https://launch.smarthealthit.org/).
-2. Select **R4** as the FHIR version.
-3. Select **Provider EHR Launch**.
-4. Choose a synthetic patient and a synthetic provider from the selectors.
-5. Enter this value in **App Launch URL**:
-   `https://misterharout01.github.io/Smart-App/launch.html`
-6. Start the launch. Continue through any sandbox authorization screen.
-7. Confirm that the patient name in the overview matches the patient selected in the launcher.
-
-A successful launch shows the selected patient's identity, recent results, measurement charts and tables, chart context, and prescription record timeline. If the app says it did not receive a selected patient, return to the launcher, select a patient, and start a new launch.
+A successful launch shows the selected patient's identity, recent results, measurement charts and tables, chart context, and prescription record timeline. To switch patients, use **Sign out and choose another patient**; the sandbox will show the provider and patient choices again.
 
 ## Use the overview
 
@@ -43,7 +39,7 @@ A successful launch shows the selected patient's identity, recent results, measu
 
 ## Sandbox and access settings
 
-The app uses the [SMART Health IT R4 sandbox](https://launch.smarthealthit.org/), which supplies synthetic records. The selected patient context comes from the EHR launch; the app does not contain a hard-coded patient ID.
+The app uses the [SMART Health IT R4 sandbox](https://launch.smarthealthit.org/), which supplies synthetic records. The issuer is set in `launch.html` to the SMART Health IT R4 sandbox. The standalone provider launch presents the provider and patient choices in the sandbox; the app does not contain a hard-coded patient ID.
 
 The app includes fhirclient 3.0.1 from jsDelivr. In `launch.html`, `FHIR.oauth2.authorize()` starts the SMART authorization-code flow. The launcher provides the FHIR server issuer (`iss`) and an opaque `launch` value. The library discovers the server's authorization configuration and handles the return to `index.html`. There, `FHIR.oauth2.ready()` prepares the authorized client for FHIR requests.
 
@@ -51,20 +47,20 @@ The public client ID is `my_web_app`. It identifies the app to the sandbox; it i
 
 Requested scopes are:
 
-- `launch` for EHR launch context.
-- `openid fhirUser` for signed-in user identity.
-- `user/Patient.read` for searching and opening patients available to the signed-in provider.
-- `user/AllergyIntolerance.read`
-- `user/Condition.read`
-- `user/MedicationRequest.read`
-- `user/Immunization.read`
-- `user/Observation.read`
+- `launch/patient` asks the sandbox to present patient selection during the standalone provider launch.
+- `openid fhirUser` for signed-in provider identity.
+- `patient/Patient.read`
+- `patient/AllergyIntolerance.read`
+- `patient/Condition.read`
+- `patient/MedicationRequest.read`
+- `patient/Immunization.read`
+- `patient/Observation.read`
 
-The app requests read access only. User-level scopes allow the app to search provider-accessible patient records and read the selected chart; they are broader than patient-context scopes. The authorization server must support and grant them. If the sandbox rejects those scopes, the in-app patient search will report that it is unavailable and a new EHR launch may be needed. No FHIR resources are created or updated.
+The app requests read access only. Patient-context scopes limit clinical reads to the patient chosen during sign-in. No FHIR resources are created or updated.
 
 ## Data shown and limitations
 
-The app reads Patient, Condition, AllergyIntolerance, MedicationRequest, Immunization, and Observation resources for the selected patient. For Observation history, it requests height (LOINC `8302-2`), blood pressure panel (`85354-9`) and systolic/diastolic components (`8480-6`, `8462-4`), HDL (`2085-9`), and LDL (`13457-7`). Searches use the selected patient ID and follow FHIR Bundle pagination. The in-app patient dropdown loads available Patient records and opens the selected chart using the current SMART authorization.
+The app reads Patient, Condition, AllergyIntolerance, MedicationRequest, Immunization, and Observation resources for the selected patient. For Observation history, it requests height (LOINC `8302-2`), blood pressure panel (`85354-9`) and systolic/diastolic components (`8480-6`, `8462-4`), HDL (`2085-9`), and LDL (`13457-7`). Searches use the selected patient ID and follow FHIR Bundle pagination. To switch patients, start a new standalone SMART sign-in. The sandbox asks for provider and patient selection before returning to the app.
 
 Values are displayed with units and two decimal places. Observation timestamps are formatted in the America/Chicago time zone. Charts describe recorded data; they do not label measurements healthy, risky, improving, or worsening.
 
