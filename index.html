@@ -19,7 +19,19 @@
     .page-header { margin-bottom: 1.5rem; }
     .record-layout { display: grid; grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr); align-items: start; gap: 1.25rem; }
     #record[hidden] { display: none; }
-    .patient-sidebar { position: sticky; top: 1.25rem; align-self: start; }
+    .patient-sidebar { position: sticky; top: 1.25rem; align-self: start; display: grid; gap: 1rem; }
+    .patient-search-form { display: grid; gap: .55rem; }
+    .patient-search-form label { font-size: .9rem; font-weight: 650; }
+    .patient-search-form input { width: 100%; min-height: 2.55rem; padding: .5rem .65rem; border: 1px solid #9aa9b6; border-radius: .45rem; background: #fff; color: inherit; font: inherit; }
+    .patient-search-form button { min-height: 2.5rem; padding: .45rem .75rem; border: 0; border-radius: .45rem; background: #075a9c; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+    .patient-search-form button:disabled { background: #526777; cursor: wait; }
+    .patient-search-form input:focus-visible, .patient-search-form button:focus-visible, .patient-result-button:focus-visible { outline: 3px solid #136fba; outline-offset: 2px; }
+    .patient-search-results { max-height: 15rem; overflow-y: auto; margin: .75rem 0 0; padding: 0; list-style: none; }
+    .patient-search-results li + li { margin-top: .4rem; }
+    .patient-result-button { width: 100%; padding: .6rem .7rem; border: 1px solid #d5dee7; border-radius: .45rem; background: #fbfcfd; color: inherit; text-align: left; font: inherit; cursor: pointer; }
+    .patient-result-button:hover { background: #edf4f8; }
+    .patient-result-name { display: block; font-weight: 700; }
+    .patient-result-detail { display: block; margin-top: .15rem; color: #465563; font-size: .86rem; }
     .record-main { min-width: 0; }
     #record .record-main > section, #record .record-main > .context-heading { margin-top: 1.25rem; }
     .eyebrow { margin: 0 0 .35rem; color: #40556a; font-size: .78rem; font-weight: 750; letter-spacing: .09em; text-transform: uppercase; }
@@ -149,6 +161,16 @@
 
     <section id="record" class="record-layout" hidden aria-labelledby="identity-heading">
       <aside class="patient-sidebar">
+        <section class="card patient-search-card" aria-labelledby="patient-search-heading">
+          <h2 id="patient-search-heading">Find a Patient</h2>
+          <form id="patient-search-form" class="patient-search-form" role="search">
+            <label for="patient-search-input">Search by patient name</label>
+            <input id="patient-search-input" type="search" autocomplete="off" placeholder="Enter a name">
+            <button id="patient-search-button" type="submit">Search Patients</button>
+          </form>
+          <p id="patient-search-status" class="muted" role="status" aria-live="polite" hidden></p>
+          <ul id="patient-search-results" class="patient-search-results" hidden></ul>
+        </section>
         <section class="card patient-card" aria-labelledby="identity-heading">
         <p class="eyebrow">Selected patient · read-only chart context</p>
         <h2 id="identity-heading"><span id="patient-name">Not available in this record</span></h2>
@@ -268,11 +290,12 @@
     var params = new URLSearchParams(location.search);
     var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
     var summary = null;
+    var authorizedClient = null;
 
     // This function reads the Patient resource supplied by the SMART patient launch and requests that patient's summary data;
     // the student should see identity and refreshed results for the patient selected during authorization.
-    async function loadPatientRecord(client) {
-      var patientId = client.patient && client.patient.id;
+    async function loadPatientRecord(client, selectedPatientId) {
+      var patientId = selectedPatientId || (client.patient && client.patient.id);
       if (!patientId) throw new Error("The sandbox did not return a selected patient. Start again from the sign-in page.");
       summary = null;
       clearPatientView();
@@ -281,7 +304,10 @@
       document.getElementById("record").hidden = false;
 
       try {
-        var patient = await client.patient.read();
+        var launchPatientId = client.patient && client.patient.id;
+        var patient = launchPatientId === patientId
+          ? await client.patient.read()
+          : await client.request("Patient/" + encodeURIComponent(patientId));
         displayIdentity(patient);
         var rows = await Promise.all([
           search(client, "Condition", patientId),
@@ -314,11 +340,21 @@
 
         document.getElementById("share").disabled = false;
         document.getElementById("share-status").textContent = "Your patient summary is ready to share.";
+        if (selectedPatientId) {
+          var searchStatus = document.getElementById("patient-search-status");
+          searchStatus.textContent = "Now viewing " + patientDisplayName(patient) + ".";
+          searchStatus.hidden = false;
+        }
       } catch (error) {
         document.getElementById("loading").hidden = true;
         document.getElementById("observation-error").hidden = false;
         document.getElementById("observation-error").textContent = "Could not load this patient’s chart. Return to sign-in and try another patient.";
         document.getElementById("share-status").textContent = "The summary could not be prepared for sharing.";
+        if (selectedPatientId) {
+          var searchStatus = document.getElementById("patient-search-status");
+          searchStatus.textContent = "Could not open that patient record with the current access.";
+          searchStatus.hidden = false;
+        }
       }
     }
 
@@ -332,6 +368,10 @@
       document.getElementById("history-details").hidden = true;
       document.getElementById("observation-history").textContent = "";
       document.getElementById("trend-charts").textContent = "";
+      document.getElementById("patient-name").textContent = "Loading selected patient…";
+      document.getElementById("patient-gender").textContent = "Not available in this record";
+      document.getElementById("patient-birth-date").textContent = "Not available in this record";
+      document.getElementById("patient-age").textContent = "Not available in this record";
       ["current-problems", "past-problems", "unclassified-problems", "allergies", "immunizations", "medication-records"].forEach(function (id) {
         document.getElementById(id).textContent = "";
       });
@@ -355,6 +395,88 @@
       var given = name && Array.isArray(name.given) ? name.given.filter(Boolean).join(" ") : "";
       return (name && name.text) || [given, name && name.family].filter(Boolean).join(" ") || "Name not available in this record";
     }
+
+    // This function searches FHIR Patient records by name using the signed-in provider's authorized client;
+    // the student should see matching patient choices without restarting SMART sign-in.
+    async function searchPatientsByName(client, name) {
+      var bundle = await client.request("Patient?name=" + encodeURIComponent(name) + "&_count=20");
+      var entries = bundle && Array.isArray(bundle.entry) ? bundle.entry : [];
+      return entries.map(function (entry) { return entry && entry.resource; })
+        .filter(function (patient) { return patient && patient.resourceType === "Patient" && patient.id; });
+    }
+
+    // This function displays matching patient names and birth dates as buttons;
+    // the student should see selectable patients with enough identity detail to choose the right record.
+    function showPatientSearchResults(patients) {
+      var results = document.getElementById("patient-search-results");
+      results.textContent = "";
+      patients.forEach(function (patient) {
+        var item = document.createElement("li");
+        var button = document.createElement("button");
+        button.type = "button";
+        button.className = "patient-result-button";
+        button.setAttribute("aria-label", patientDisplayName(patient) + ", birth date "
+          + (patient.birthDate || "not available") + ", patient ID " + patient.id);
+        var name = document.createElement("span");
+        name.className = "patient-result-name";
+        name.textContent = patientDisplayName(patient);
+        var detail = document.createElement("span");
+        detail.className = "patient-result-detail";
+        detail.textContent = "Birth date: " + (patient.birthDate || "Not available in this record");
+        button.appendChild(name);
+        button.appendChild(detail);
+        button.addEventListener("click", function () {
+          results.hidden = true;
+          document.getElementById("patient-search-status").textContent = "Loading selected patient…";
+          document.getElementById("patient-search-status").hidden = false;
+          loadPatientRecord(authorizedClient, patient.id);
+        });
+        item.appendChild(button);
+        results.appendChild(item);
+      });
+      results.hidden = patients.length === 0;
+    }
+
+    // This function reads the patient's search text and calls the authorized Patient search;
+    // the student should see matching patient choices or a clear no-results/error message.
+    document.getElementById("patient-search-form").addEventListener("submit", async function (event) {
+      event.preventDefault();
+      var input = document.getElementById("patient-search-input");
+      var button = document.getElementById("patient-search-button");
+      var status = document.getElementById("patient-search-status");
+      var results = document.getElementById("patient-search-results");
+      var name = input.value.trim();
+      results.textContent = "";
+      results.hidden = true;
+      status.hidden = false;
+      if (!name) {
+        status.textContent = "Enter a patient name to search.";
+        input.focus();
+        return;
+      }
+      if (!authorizedClient) {
+        status.textContent = "Patient search is not ready. Sign in again and retry.";
+        return;
+      }
+
+      button.disabled = true;
+      status.textContent = "Searching patients…";
+      try {
+        var patients = await searchPatientsByName(authorizedClient, name);
+        if (!patients.length) {
+          status.textContent = "No matching patients were returned.";
+          return;
+        }
+        showPatientSearchResults(patients);
+        status.textContent = patients.length === 20
+          ? "Showing the first 20 matches. Refine the name to narrow the results."
+          : patients.length + (patients.length === 1 ? " patient found." : " patients found.");
+      } catch (error) {
+        status.textContent = "Could not search patients with this authorization. Sign in again and approve the requested patient search access.";
+      } finally {
+        button.disabled = false;
+      }
+    });
 
     // This function requests one additional FHIR resource type for the authorized patient ID;
     // the student should see its entries in the matching summary section or a section-specific unavailable message.
@@ -1303,7 +1425,10 @@
     });
 
     FHIR.oauth2.ready()
-      .then(loadPatientRecord)
+      .then(function (client) {
+        authorizedClient = client;
+        return loadPatientRecord(client);
+      })
       .catch(function (error) {
         if (cameBackFromAuth) {
           var message = error && error.message;
