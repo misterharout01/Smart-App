@@ -57,11 +57,15 @@
     .trend-table { width: 100%; border-collapse: collapse; font-size: .92rem; }
     .trend-table th, .trend-table td { padding: .5rem .4rem; border-top: 1px solid #d8e0e7; text-align: left; }
     .context-heading { margin: 1.4rem 0 .75rem; font-size: 1.3rem; }
-    .summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .9rem; }
+    .conditions-card h2 { margin-bottom: .8rem; }
+    .condition-status-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .9rem; }
+    .condition-group { min-width: 0; padding: 1rem; border: 1px solid #dbe3ea; border-radius: .65rem; background: #fbfcfd; }
+    .condition-group h3 { margin: 0 0 .45rem; font-size: 1.05rem; }
+    .condition-group ul { margin: 0; padding-left: 1.2rem; }
+    .condition-group li + li { margin-top: .45rem; }
+    .summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .9rem; }
     .summary-card { margin: 0; }
     .summary-card h3 { margin-bottom: .55rem; font-size: 1.05rem; }
-    .summary-card h4 { margin: 0 0 .35rem; font-size: .95rem; }
-    .condition-group + .condition-group { margin-top: .8rem; padding-top: .7rem; border-top: 1px solid #d8e0e7; }
     .summary-card ul { margin: 0; padding-left: 1.2rem; }
     .summary-card li + li { margin-top: .45rem; }
     .timeline { margin: 0; padding-left: 1.35rem; }
@@ -88,7 +92,7 @@
     }
     @media (max-width: 38rem) {
       main { padding-top: 1.25rem; }
-      .identity, .results, .trend-grid, .summary-grid, .share-options { grid-template-columns: 1fr; }
+      .identity, .results, .trend-grid, .condition-status-grid, .summary-grid, .share-options { grid-template-columns: 1fr; }
       .section-nav { margin-top: .75rem; }
     }
   </style>
@@ -121,12 +125,30 @@
         </dl>
       </section>
       <nav class="section-nav" aria-label="Overview sections">
+        <a href="#conditions-heading">Conditions</a>
         <a href="#results-heading">Recent results</a>
         <a href="#trends-heading">Measurements over time</a>
         <a href="#context-heading">Chart context</a>
         <a href="#medication-history-heading">Prescription timeline</a>
         <a href="#share-heading">Share</a>
       </nav>
+      <section class="card conditions-card" aria-labelledby="conditions-heading">
+        <h2 id="conditions-heading">Conditions</h2>
+        <div class="condition-status-grid">
+          <div class="condition-group">
+            <h3>Current conditions</h3>
+            <ul id="current-problems"></ul>
+          </div>
+          <div class="condition-group">
+            <h3>Past conditions</h3>
+            <ul id="past-problems"></ul>
+          </div>
+          <div class="condition-group">
+            <h3>Status not available</h3>
+            <ul id="unclassified-problems"></ul>
+          </div>
+        </div>
+      </section>
       <section class="card" aria-labelledby="results-heading">
         <h2 id="results-heading">Recent results</h2>
         <p class="muted">Latest recorded values for the selected patient.</p>
@@ -159,21 +181,6 @@
       </section>
       <h2 id="context-heading" class="context-heading">Chart context</h2>
       <section class="summary-grid" aria-labelledby="context-heading">
-        <article class="card summary-card">
-          <h3>Conditions</h3>
-          <div class="condition-group">
-            <h4>Current conditions</h4>
-            <ul id="current-problems"></ul>
-          </div>
-          <div class="condition-group">
-            <h4>Past conditions</h4>
-            <ul id="past-problems"></ul>
-          </div>
-          <div class="condition-group">
-            <h4>Status not available</h4>
-            <ul id="unclassified-problems"></ul>
-          </div>
-        </article>
         <article class="card summary-card">
           <h3>Allergies</h3>
           <ul id="allergies"></ul>
