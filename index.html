@@ -73,7 +73,8 @@
     .medication-status-icon { display: grid; flex: 0 0 2.1rem; width: 2.1rem; height: 2.1rem; place-items: center; border: 1px solid currentColor; border-radius: 50%; font-size: 1.05rem; font-weight: 800; }
     .status-active { color: #17633a; background: #eaf5ee; }
     .status-on-hold, .status-draft, .status-unknown { color: #495969; background: #f1f4f6; }
-    .status-cancelled, .status-stopped, .status-error { color: #792f2f; background: #f9eeee; }
+    .status-cancelled, .status-error { color: #792f2f; background: #f9eeee; }
+    .status-stopped { color: #465563; background: #f1f4f6; border-radius: .45rem; }
     .status-completed { color: #175b82; background: #eaf3f8; }
     .medication-record-details { display: grid; gap: .2rem; min-width: 0; }
     .medication-record-name { font-weight: 750; }
@@ -693,12 +694,12 @@
     // the student should see the status meaning in text as well as by its icon.
     function medicationStatusPresentation(status) {
       var map = {
-        active: { icon: "●", label: "Active prescription record", className: "status-active" },
+        active: { icon: "✓", label: "Active prescription record", className: "status-active" },
         "on-hold": { icon: "Ⅱ", label: "On hold", className: "status-on-hold" },
         cancelled: { icon: "×", label: "Cancelled", className: "status-cancelled" },
         completed: { icon: "✓", label: "Completed", className: "status-completed" },
         "entered-in-error": { icon: "!", label: "Entered in error", className: "status-error" },
-        stopped: { icon: "■", label: "Stopped", className: "status-stopped" },
+        stopped: { icon: "−", label: "Stopped", className: "status-stopped" },
         draft: { icon: "◷", label: "Draft", className: "status-draft" },
         unknown: { icon: "?", label: "Status not available", className: "status-unknown" }
       };
