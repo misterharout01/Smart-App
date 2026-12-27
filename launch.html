@@ -23,8 +23,8 @@
     ];
     var encodedLaunchOptions = btoa(JSON.stringify(launchOptions))
       .replace(/=+$/g, "")
-      .replace(/\\+/g, "-")
-      .replace(/\\//g, "_");
+      .replaceAll("+", "-")
+      .replaceAll("/", "_");
     var fhirIssuer = "https://launch.smarthealthit.org/v/r4/sim/" + encodedLaunchOptions + "/fhir";
 
     // authorize() starts the SMART authorization-code flow at the fixed R4 sandbox issuer;
