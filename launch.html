@@ -3,44 +3,45 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Launch pre-visit overview | SMART Patient App</title>
+  <title>Sign in | SMART Provider Overview</title>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
 </head>
 <body>
   <main>
-    <h1 id="launch-heading">Opening the pre-visit overview…</h1>
-    <p id="launch-message">The EHR is starting an authorized launch for its selected patient.</p>
+    <h1 id="launch-heading">Continue to secure sign-in</h1>
+    <p id="launch-message">The SMART sandbox will let you choose a provider, choose a patient, and review the app’s requested access.</p>
     <p id="launch-error" role="alert"></p>
-    <p id="launcher-help" hidden>
-      Start this app from the SMART App Launcher using an R4 Provider EHR Launch and a selected patient.
-      <a href="https://launch.smarthealthit.org/">Open the SMART App Launcher</a>.
-    </p>
   </main>
   <script>
-    var launchParams = new URLSearchParams(location.search);
-    var fhirIssuer = launchParams.get("iss");
-    var launchContext = launchParams.get("launch");
+    // This setting encodes a standalone provider launch for the public SMART sandbox;
+    // the student should see the sandbox offer provider selection before patient selection.
+    var launchOptions = [
+      1, "", "", "AUTO",
+      0, 0, 0,
+      "", "", "", "", "", "", "",
+      0, 1, ""
+    ];
+    var encodedLaunchOptions = btoa(JSON.stringify(launchOptions))
+      .replace(/=+$/g, "")
+      .replace(/\\+/g, "-")
+      .replace(/\\//g, "_");
+    var fhirIssuer = "https://launch.smarthealthit.org/v/r4/sim/" + encodedLaunchOptions + "/fhir";
 
-    if (!fhirIssuer || !launchContext) {
-      document.getElementById("launch-heading").textContent = "Start from the EHR launch screen";
-      document.getElementById("launch-message").textContent =
-        "This provider overview needs a patient selected in an EHR or SMART App Launcher.";
-      document.getElementById("launcher-help").hidden = false;
-    } else {
-      // authorize() begins the SMART authorization-code flow at the EHR issuer.
-      // This page passes the EHR's launch context through the SDK; the student should see the EHR's selected patient after authorization.
-      FHIR.oauth2.authorize({
-        // This public client identifier names the app to the sandbox; it is not a password, client secret, or access token.
-        clientId: "my_web_app",
-        // The launch scope requests the EHR context; user read scopes let the signed-in provider search and open charts they may access.
-        scope: "launch openid fhirUser user/Patient.read user/AllergyIntolerance.read user/Condition.read user/MedicationRequest.read user/Immunization.read user/Observation.read",
-        // The EHR returns the browser to this static page to finish authorization and load the overview.
-        redirectUri: "index.html"
-      }).catch(function (error) {
-        document.getElementById("launch-heading").textContent = "Could not start the EHR launch";
-        document.getElementById("launch-error").textContent = error.message || String(error);
-      });
-    }
+    // authorize() starts the SMART authorization-code flow at the fixed R4 sandbox issuer;
+    // the student should see provider choice, patient choice, and the sandbox authorization screen.
+    FHIR.oauth2.authorize({
+      // This public identifier names the app to the sandbox; it is not a password or secret.
+      clientId: "my_web_app",
+      // Patient-scoped read access limits clinical requests to the patient chosen in this launch.
+      scope: "launch/patient openid fhirUser patient/Patient.read patient/AllergyIntolerance.read patient/Condition.read patient/MedicationRequest.read patient/Immunization.read patient/Observation.read",
+      // The sandbox sends the browser back here after authorization is complete.
+      redirectUri: "index.html",
+      // This fixed issuer points to the SMART Health IT R4 synthetic-data sandbox.
+      iss: fhirIssuer
+    }).catch(function (error) {
+      document.getElementById("launch-heading").textContent = "Could not start sign-in";
+      document.getElementById("launch-error").textContent = error.message || String(error);
+    });
   </script>
 </body>
 </html>
