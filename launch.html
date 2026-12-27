@@ -33,7 +33,7 @@
       // This public identifier names the app to the sandbox; it is not a password or secret.
       clientId: "my_web_app",
       // Patient-scoped read access limits clinical requests to the patient chosen in this launch.
-      scope: "launch/patient openid fhirUser patient/Patient.read patient/AllergyIntolerance.read patient/Condition.read patient/MedicationRequest.read patient/Immunization.read patient/Observation.read",
+      scope: "launch/patient openid fhirUser patient/Patient.read patient/AllergyIntolerance.read patient/Condition.read patient/MedicationRequest.read patient/Immunization.read patient/Observation.read user/Patient.read user/AllergyIntolerance.read user/Condition.read user/MedicationRequest.read user/Immunization.read user/Observation.read",
       // The sandbox sends the browser back here after authorization is complete.
       redirectUri: "index.html",
       // This fixed issuer points to the SMART Health IT R4 synthetic-data sandbox.
