@@ -1,82 +1,93 @@
 # Provider Pre-Visit Overview
 
-A static SMART on FHIR app for providers preparing for an appointment. It opens after provider and patient selection in the SMART sandbox and shows recorded chart context, recent measurements, measurement history, immunizations, and prescription records.
+A static SMART on FHIR R4 app that helps a provider review a selected patient's recorded information before an appointment. It uses the SMART Health IT synthetic sandbox and GitHub Pages. The app is intended for demonstration and education. It does not make clinical decisions.
 
-The app is an overview, not clinical decision support. Confirm chart details and medication use with the patient.
+## Launch instructions
 
-## Set up GitHub Pages
+1. Open the [app home page](https://misterharout01.github.io/Smart-App/).
+2. Select **Continue to SMART sign-in**. The [direct launch page](https://misterharout01.github.io/Smart-App/launch.html) also starts the flow.
+3. The app uses the **SMART Health IT R4 sandbox** in **provider standalone** mode. Choose a synthetic provider and then a synthetic patient in the sandbox.
+4. Review the requested access and approve it to continue. The app requests patient and user read scopes. User scopes support searching for another patient during the session.
+5. The browser returns to the overview. Confirm the patient name and birth date match the selected patient. The page should show Conditions, Recent Results, Trends, Chart Review, and Medication Records.
+6. To open another accessible patient, use **Find a Patient** in the left sidebar. Enter a name, select **Search Patients**, and choose a matching record. Use **Sign out and choose another patient** to restart the app's sign-in flow.
 
-The app is made from static files and has no build step or backend.
+No settings need to be entered during the hosted launch. The app supplies the issuer, public client ID, scopes, and redirect URI in `launch.html`. If you have an older session, sign in again to request the current scopes.
 
-1. In the repository, open **Settings → Pages**.
-2. Under **Build and deployment**, choose **Deploy from a branch**.
-3. Select branch **main** and folder **/(root)**, then save.
-4. Wait for GitHub Pages to publish the site.
+### Hosting a copy
 
-The published app launch page is:
+In the repository's **Settings → Pages**, select **Deploy from a branch**, branch **main**, and folder **/(root)**. After publication, open the repository's Pages URL. The app has no build step or backend. For a different Pages address, the SMART server's registered redirect must match the resolved `index.html` URL and the client ID must be accepted by that server.
 
-`https://misterharout01.github.io/Smart-App/launch.html`
+### Reviewer launch checks
 
-## Launch the app
+- Open the home page and confirm the sign-in link leads to the sandbox.
+- Choose a synthetic provider and patient, approve access, and confirm the returned identity.
+- Search for another accessible patient and confirm the chart changes to that patient.
+- Check Recent Results, Trends, Chart Review, and Medication Records. Records with missing information should show an unavailable message or an empty state.
+- If using the optional health link, select only the desired fields and confirm the link and QR code open the selected summary.
 
-1. Open `https://misterharout01.github.io/Smart-App/launch.html`.
-2. The app sends you to the SMART Health IT R4 sandbox.
-3. Choose a synthetic provider from the provider list.
-4. Choose a synthetic patient from the patient list.
-5. Review and approve the app's read-access request.
-6. Confirm that the patient name in the overview matches the patient you selected.
+## Requirement 1 — Working app and clear purpose
 
-A successful launch shows the selected patient's identity, recent results, measurement charts and tables, chart context, and prescription record timeline. To switch patients, use **Sign out and choose another patient**; the sandbox will show the provider and patient choices again. There is also the option to find a patient file by searching for their name using the search box in the top left corner.
+The intended user is a provider preparing for a visit. The app brings together the selected patient's identity, conditions, measurements, allergies, immunizations, and prescription records. A sticky sidebar provides patient search and a quick view of height, body weight, and allergies.
 
-## Use the overview
+Compared with a basic SMART starter page, the overview adds patient search, grouped conditions, dated results and trends, a medication record list, grouped immunization dates, and an optional shareable summary.
 
-- **Recent results** shows the latest available height, blood pressure, HDL, and LDL values with units and dates.
-- **Measurements over time** shows recorded values by date. Use the time-range menu to filter the chart and table. Exact values are listed beneath each chart.
-- **Chart context** shows recorded problems, allergies, medications, and immunizations.
-- **Prescription record timeline** shows MedicationRequest records and statuses. These are prescription records; they do not confirm what the patient currently takes.
-- **Create secure link** lets you check which result types and chart sections to include, then encrypts only those selections and makes a QR code. Name, gender, and birth date are always included so the shared record is identifiable.
-- Use **Sign out and choose another patient** to return to the SMART sandbox and select a provider and patient again. Use the section links near the patient banner to jump through the overview.
+## Requirement 2 — FHIR data retrieval and use
 
-## Sandbox and access settings
+The app connects to the SMART Health IT R4 simulator. `loadPatientRecord()` in [index.html](index.html) reads the launch patient or the patient selected from the sidebar. The sidebar uses `Patient?name=...` to find accessible patients. The selected patient ID is then included in searches for that patient's records.
 
-The app uses the [SMART Health IT R4 sandbox](https://launch.smarthealthit.org/), which supplies synthetic records. The issuer is set in `launch.html` to the SMART Health IT R4 sandbox. The standalone provider launch presents the provider and patient choices in the sandbox; the app does not contain a hard-coded patient ID.
+| FHIR resource | How the app uses it |
+| --- | --- |
+| Patient | Name, gender, birth date, and calculated age |
+| Condition | Groups recorded conditions by clinical status as current, past, or unavailable |
+| AllergyIntolerance | Displays recorded allergies in Chart Review and the sidebar |
+| Immunization | Groups records by vaccine code and shows the latest dose date with earlier dates available to expand |
+| MedicationRequest | Lists prescription records with authored dates and record status |
+| Observation | Shows recent values, dated history, and trends |
 
-The app includes fhirclient 3.0.1 from jsDelivr. In `launch.html`, `FHIR.oauth2.authorize()` starts the SMART authorization-code flow. `launch.html` sets `iss` to the SMART Health IT R4 sandbox and calls `FHIR.oauth2.authorize()` with the standalone provider and patient scopes. The sandbox displays provider selection, patient selection, and its authorization screen, then returns the browser to `index.html`. There, `FHIR.oauth2.ready()` prepares the authorized client for FHIR requests.
+Observation searches use LOINC codes for height `8302-2`, body weight `29463-7`, blood pressure panel `85354-9`, systolic `8480-6`, diastolic `8462-4`, HDL `2085-9`, and LDL `13457-7`. The app reads blood pressure components or separate readings. HDL and LDL appear together under Cholesterol with separate labels.
 
-The public client ID is `my_web_app`. It identifies the app to the sandbox; it is not a client secret or access token. There is no client secret in this static app. The redirect URI is `index.html`, resolved relative to the launch page.
+The `search()` and `requestResourceHistory()` functions in [index.html](index.html) build patient-filtered searches and follow Bundle next links. `requestObservations()` retrieves the coded measurements, and `displayObservations()` and `renderObservationTrends()` prepare the results. The app uses FHIR reads and searches for chart data.
 
-Requested scopes are:
+## Requirement 3 — SMART workflow and settings
 
-- `launch/patient` asks the sandbox to present patient selection during the standalone provider launch.
-- `openid fhirUser` for signed-in provider identity.
-- `patient/Patient.read`
-- `patient/AllergyIntolerance.read`
-- `patient/Condition.read`
-- `patient/MedicationRequest.read`
-- `patient/Immunization.read`
-- `patient/Observation.read`
+[launch.html](launch.html) builds the issuer URL from the SMART Health IT R4 simulator settings. The public client ID is `my_web_app`, and the redirect URI is `index.html`, resolved relative to the launch page.
 
-The app requests read access only. Patient-context scopes limit clinical reads to the patient chosen during sign-in. No FHIR resources are created or updated.
+The app loads fhirclient 3.0.1 from jsDelivr. `FHIR.oauth2.authorize()` starts the standalone authorization flow using the issuer, client ID, scopes, and redirect URI. The SDK discovers the server's SMART configuration. After approval, the browser returns to `index.html`. `FHIR.oauth2.ready()` handles the authorization response and token exchange and provides the authorized client for FHIR requests.
 
-## Data shown and limitations
+The requested scopes include the following.
 
-The app reads Patient, Condition, AllergyIntolerance, MedicationRequest, Immunization, and Observation resources for the selected patient. For Observation history, it requests height (LOINC `8302-2`), blood pressure panel (`85354-9`) and systolic/diastolic components (`8480-6`, `8462-4`), HDL (`2085-9`), and LDL (`13457-7`). Searches use the selected patient ID and follow FHIR Bundle pagination. To switch patients, start a new standalone SMART sign-in, or enter the new patient's name into the search box on the upper left-hand corner of the current patient profile. The sandbox asks for provider and patient selection before returning to the app.
+- `launch/patient` requests patient context during launch.
+- `openid` and `fhirUser` request identity information for the signed-in user.
+- `patient/Patient.read`, `patient/Condition.read`, `patient/AllergyIntolerance.read`, `patient/MedicationRequest.read`, `patient/Immunization.read`, and `patient/Observation.read` request access to the launch patient's records.
+- The corresponding `user/...` read scopes request access on behalf of the signed-in provider. They support patient search and chart switching. The server determines which records and scopes are granted.
 
-Values are displayed with units and two decimal places. Observation timestamps are formatted in the America/Chicago time zone. Charts describe recorded data; they do not label measurements healthy, risky, improving, or worsening.
+The app uses the patient ID from the launch context or the sidebar selection for each chart. The full scope string is in [launch.html](launch.html).
 
-“Not available in this record” means that value was not returned in the available data. “No allergy information available in this record” does not mean the patient has no allergies. A load error is shown separately. Records in the sandbox can be incomplete, stale, or sparse. MedicationRequest records cannot establish medication adherence.
+## Requirement 4 — Accurate and understandable information
 
-## Privacy and sharing
+Results show recorded values, units, and dates when available. Numeric values use two decimal places. Timestamp displays use America/Chicago time, including the applicable standard or daylight time abbreviation. Trends show recorded measurements and date ranges.
 
-No real patient data should be entered or used with this demo. The app has no backend and does not include a client secret. SMART authorization state is handled in the browser and cleared when the record page is left or signed out.
+Missing values are described as unavailable in the record. Conditions with unclear status remain in a separate group. A missing allergy record does not establish that a patient has no allergies. Prescription status and authored date do not establish current medication use or a pharmacy fill date. Immunizations marked not done or entered in error are excluded from the latest dose calculation.
 
-The secure-link feature includes only the checked result types and chart sections. Patient identity is reduced to name, gender, and birth date; other Patient fields such as addresses, contact details, and identifiers are left out. The app encrypts the selected summary in the browser and uploads the encrypted file to the public SHL demo API at `api.vaxx.link`. The generated link and QR payload include the decryption key. Treat the link as sensitive: anyone who obtains it can open the shared summary. Use this feature only with synthetic sandbox data.
+The sandbox may contain incomplete or outdated records. Confirm important details with the patient and the clinical record.
+
+## Requirement 5 — Responsible development
+
+Use synthetic sandbox data only. The app runs in the browser, and the public client ID is not a secret. The repository contains no client secret. The SMART SDK manages the authorization response in the browser. The app clears its saved browser session when leaving the record page or selecting its sign-out link.
+
+The app has no backend, clinical validation, or decision support. Its display depends on the server's available records and granted access. External libraries and the optional sharing service are third-party dependencies. This demonstration is unsuitable for real patient data.
+
+## Requirement 6 — Kill the Clipboard
+
+The **SMART Health Link** section lets the user select result types and chart sections, then create a link and QR code for the selected summary. Name, gender, and birth date are always included. The browser creates the shared summary and uploads an encrypted file to the public SHL demo service at `api.vaxx.link`. The link opens the external viewer.
+
+The generated link contains the key needed to open the summary. Anyone with the link can view its contents. Use synthetic data only. The feature demonstrates how a selected summary could reduce repeated entry during a visit.
 
 ## Files
 
 | File | Purpose |
 | --- | --- |
-| `launch.html` | Receives the EHR launch context and starts SMART authorization. |
-| `index.html` | Shows the provider overview and handles authorized FHIR reads. |
-| `health.html` | Checks that static GitHub Pages hosting is working. |
-| `.nojekyll` | Lets GitHub Pages serve the files as-is. |
+| [launch.html](launch.html) | Starts the standalone SMART launch |
+| [index.html](index.html) | Displays the overview and requests FHIR data |
+| [health.html](health.html) | Confirms that the static page is served |
+| [.nojekyll](.nojekyll) | Configures static GitHub Pages publishing |
