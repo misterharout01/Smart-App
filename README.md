@@ -1,6 +1,6 @@
 # Provider Pre-Visit Overview
 
-A static SMART on FHIR app for providers preparing for an appointment. It opens after provider and patient selection in the SMART sandbox and shows recorded chart context, recent measurements, measurement history, and prescription records.
+A static SMART on FHIR app for providers preparing for an appointment. It opens after provider and patient selection in the SMART sandbox and shows recorded chart context, recent measurements, measurement history, immunizations, and prescription records.
 
 The app is an overview, not clinical decision support. Confirm chart details and medication use with the patient.
 
