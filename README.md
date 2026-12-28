@@ -79,7 +79,7 @@ The app has no backend, clinical validation, or decision support. Its display de
 
 ## Requirement 6 — Kill the Clipboard
 
-The **SMART Health Link** section lets the user select result types and chart sections, then create a link and QR code for the selected summary. Name, gender, and birth date are always included. The browser creates the shared summary and uploads an encrypted file to the public SHL demo service at `api.vaxx.link`. The link opens the external viewer.
+This is not applicable as this application is not directly patient facing. The **SMART Health Link** section lets the user select result types and chart sections, then create a link and QR code for the selected summary. Name, gender, and birth date are always included. The browser creates the shared summary and uploads an encrypted file to the public SHL demo service at `api.vaxx.link`. The link opens the external viewer.
 
 The generated link contains the key needed to open the summary. Anyone with the link can view its contents. Use synthetic data only. The feature demonstrates how a selected summary could reduce repeated entry during a visit.
 
